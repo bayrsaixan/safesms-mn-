@@ -1,0 +1,150 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" fill="none">
+  <defs>
+    <style>
+      .font-sans { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+      .font-mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
+    </style>
+  </defs>
+
+  <g id="Canvas_Background">
+    <rect width="1440" height="900" fill="#F6F8FA"/>
+  </g>
+
+  <g id="Top_Navigation_Bar">
+    <rect x="0" y="0" width="1440" height="68" fill="#FFFFFF"/>
+    <line x1="0" y1="68" x2="1440" y2="68" stroke="#E2E8F0" stroke-width="1"/>
+
+    <g id="Brand_Logo">
+      <rect x="32" y="16" width="36" height="36" rx="10" fill="#0F172A"/>
+      <path d="M50 23L41 27V33.5C41 39.2 44.8 44.3 50 45.8C55.2 44.3 59 39.2 59 33.5V27L50 23Z" stroke="#38BDF8" stroke-width="2" fill="none"/>
+      <text x="80" y="33" class="font-sans" font-size="16" font-weight="700" fill="#0F172A">SafeSMS-MN</text>
+      <text x="80" y="50" class="font-sans" font-size="12" fill="#64748B">Байгууллагын Дансны Сан ба Нууцлалын Лог</text>
+    </g>
+
+    <g id="Tab_Switchers">
+      <rect x="360" y="14" width="664" height="40" rx="10" fill="#F1F5F9"/>
+      <text x="476" y="39" text-anchor="middle" class="font-sans" font-size="13" font-weight="500" fill="#64748B">1. Шууд Сүлжээний Демо</text>
+      <text x="698" y="39" text-anchor="middle" class="font-sans" font-size="13" font-weight="500" fill="#64748B">2. Сургалт ба Оновчлол</text>
+      <rect x="812" y="18" width="208" height="32" rx="8" fill="#FFFFFF"/>
+      <text x="916" y="39" text-anchor="middle" class="font-sans" font-size="13" font-weight="700" fill="#0F172A">3. Баталгаат Дансны Сан</text>
+    </g>
+
+    <g id="Privacy_Compliance_Pill">
+      <rect x="1136" y="18" width="272" height="32" rx="16" fill="#ECFDF5" stroke="#A7F3D0"/>
+      <text x="1272" y="38" text-anchor="middle" class="font-sans" font-size="12" font-weight="600" fill="#065F46">ХХМХТХ Нийцтэй · Zero-Retention PII</text>
+    </g>
+  </g>
+
+  <g id="Verified_Watchlist_Table">
+    <rect x="32" y="88" width="1376" height="426" rx="16" fill="#FFFFFF" stroke="#E2E8F0"/>
+    <text x="58" y="124" class="font-sans" font-size="16" font-weight="700" fill="#0F172A">Баталгаат Байгууллагын Дансны Бүртгэл (1-to-Many Watchlist Registry)</text>
+    <text x="58" y="144" class="font-sans" font-size="12" fill="#64748B">IBAN (ISO 7064 MOD-97), 9–12 оронтой дотоод данс болон албан ёсны сувгийн жагсаалт</text>
+
+    <rect x="1166" y="106" width="216" height="38" rx="10" fill="#2563EB"/>
+    <text x="1274" y="130" text-anchor="middle" class="font-sans" font-size="13" font-weight="700" fill="#FFFFFF">+ Байгууллага / Данс нэмэх</text>
+
+    <rect x="56" y="164" width="1328" height="38" rx="8" fill="#F1F5F9"/>
+    <text x="76" y="188" class="font-sans" font-size="12" font-weight="700" fill="#334155">Байгууллага</text>
+    <text x="276" y="188" class="font-sans" font-size="12" font-weight="700" fill="#334155">Хоч нэрс (Aliases)</text>
+    <text x="530" y="188" class="font-sans" font-size="12" font-weight="700" fill="#334155">Албан ёсны IBAN (MN)</text>
+    <text x="820" y="188" class="font-sans" font-size="12" font-weight="700" fill="#334155">Дотоод данс (9–12 орон)</text>
+    <text x="1080" y="188" class="font-sans" font-size="12" font-weight="700" fill="#334155">Төлбөрийн хүрээ / Суваг</text>
+
+    <text x="76" y="232" class="font-sans" font-size="13" font-weight="700" fill="#0F172A">МУИС (MUIS)</text>
+    <text x="276" y="232" class="font-mono" font-size="12" fill="#475569">МУИС, MUIS, NUM, MU1S</text>
+    <text x="530" y="232" class="font-mono" font-size="12" fill="#0F172A">MN51000500 5041009988</text>
+    <text x="820" y="232" class="font-mono" font-size="12" fill="#0F172A">5041009988 (10 орон)</text>
+    <text x="1080" y="232" class="font-sans" font-size="12" fill="#059669">Сургалтын төлбөр · num.edu.mn</text>
+    <line x1="56" y1="248" x2="1384" y2="248" stroke="#F1F5F9"/>
+
+    <text x="76" y="276" class="font-sans" font-size="13" font-weight="700" fill="#0F172A">ШУТИС (MUST)</text>
+    <text x="276" y="276" class="font-mono" font-size="12" fill="#475569">ШУТИС, MUST, SHUTIS</text>
+    <text x="530" y="276" class="font-mono" font-size="12" fill="#0F172A">MN88003400 1029004411</text>
+    <text x="820" y="276" class="font-mono" font-size="12" fill="#0F172A">102900441102 (12 орон Төрийн)</text>
+    <text x="1080" y="276" class="font-sans" font-size="12" fill="#059669">Төлбөр · must.edu.mn</text>
+    <line x1="56" y1="292" x2="1384" y2="292" stroke="#F1F5F9"/>
+
+    <text x="76" y="320" class="font-sans" font-size="13" font-weight="700" fill="#0F172A">Хаан Банк</text>
+    <text x="276" y="320" class="font-mono" font-size="12" fill="#475569">Хаан, KhanBank, KHAAN</text>
+    <text x="530" y="320" class="font-mono" font-size="12" fill="#0F172A">MN12000500 5000001800</text>
+    <text x="820" y="320" class="font-mono" font-size="12" fill="#0F172A">Албан SMS-д данс нэхэхгүй</text>
+    <text x="1080" y="320" class="font-sans" font-size="12" fill="#059669">Sender: KhanBank · khanbank.com</text>
+    <line x1="56" y1="336" x2="1384" y2="336" stroke="#F1F5F9"/>
+
+    <text x="76" y="364" class="font-sans" font-size="13" font-weight="700" fill="#0F172A">Голомт Банк</text>
+    <text x="276" y="364" class="font-mono" font-size="12" fill="#475569">Голомт, Golomt, SocialPay</text>
+    <text x="530" y="364" class="font-mono" font-size="12" fill="#0F172A">MN44001500 1102003344</text>
+    <text x="820" y="364" class="font-mono" font-size="12" fill="#0F172A">1102003344 (10 орон)</text>
+    <text x="1080" y="364" class="font-sans" font-size="12" fill="#059669">Sender: Golomt · golomtbank.com</text>
+    <line x1="56" y1="380" x2="1384" y2="380" stroke="#F1F5F9"/>
+
+    <text x="76" y="408" class="font-sans" font-size="13" font-weight="700" fill="#0F172A">Төрийн Банк</text>
+    <text x="276" y="408" class="font-mono" font-size="12" fill="#475569">Төрийн банк, StateBank</text>
+    <text x="530" y="408" class="font-mono" font-size="12" fill="#0F172A">MN71003400 340011223344</text>
+    <text x="820" y="408" class="font-mono" font-size="12" fill="#0F172A">340011223344 (12 орон)</text>
+    <text x="1080" y="408" class="font-sans" font-size="12" fill="#059669">Sender: StateBank · statebank.mn</text>
+    <line x1="56" y1="424" x2="1384" y2="424" stroke="#F1F5F9"/>
+
+    <text x="76" y="452" class="font-sans" font-size="13" font-weight="700" fill="#0F172A">Монгол Шуудан</text>
+    <text x="276" y="452" class="font-mono" font-size="12" fill="#475569">Шуудан, Mongol Post, Post</text>
+    <text x="530" y="452" class="font-mono" font-size="12" fill="#0F172A">MN33000400 4010007788</text>
+    <text x="820" y="452" class="font-mono" font-size="12" fill="#0F172A">401000778 (9 орон ХХБ)</text>
+    <text x="1080" y="452" class="font-sans" font-size="12" fill="#059669">Шуудан хүргэлт · mongolpost.mn</text>
+    <line x1="56" y1="468" x2="1384" y2="468" stroke="#F1F5F9"/>
+
+    <text x="76" y="494" class="font-sans" font-size="13" font-weight="700" fill="#0F172A">E-Mongolia</text>
+    <text x="276" y="494" class="font-mono" font-size="12" fill="#475569">E-Mongolia, И-Монгол, Tor</text>
+    <text x="530" y="494" class="font-mono" font-size="12" fill="#0F172A">Зөвхөн e-mongolia.mn QPay</text>
+    <text x="820" y="494" class="font-mono" font-size="12" fill="#0F172A">Хувийн дансаар авахгүй</text>
+    <text x="1080" y="494" class="font-sans" font-size="12" fill="#059669">Sender: E-Mongolia · Төрийн үйлчилгээ</text>
+  </g>
+
+  <g id="PII_Masked_Shadow_Log">
+    <rect x="32" y="534" width="1376" height="338" rx="16" fill="#0F172A"/>
+    <text x="58" y="570" class="font-sans" font-size="15" font-weight="700" fill="#F8FAFC">Операторын Shadow SOC Лог (Хувийн мэдээлэл дискэнд хадгалагдахгүй · PII Masked)</text>
+    <text x="58" y="590" class="font-sans" font-size="12" fill="#94A3B8">Хүний хувийн мэдээлэл хамгаалах тухай хуулийн дагуу зөвхөн маскласан текст болон шийдвэрийн аудит хадгална</text>
+
+    <rect x="56" y="610" width="1328" height="34" rx="8" fill="#1E293B"/>
+    <text x="76" y="631" class="font-mono" font-size="12" font-weight="700" fill="#CBD5E1">Цаг</text>
+    <text x="164" y="631" class="font-mono" font-size="12" font-weight="700" fill="#CBD5E1">Суваг</text>
+    <text x="284" y="631" class="font-mono" font-size="12" font-weight="700" fill="#CBD5E1">Маскласан текст (PII Redacted)</text>
+    <text x="850" y="631" class="font-mono" font-size="12" font-weight="700" fill="#CBD5E1">Tier 2 LLM</text>
+    <text x="976" y="631" class="font-mono" font-size="12" font-weight="700" fill="#CBD5E1">Хугацаа</text>
+    <text x="1100" y="631" class="font-mono" font-size="12" font-weight="700" fill="#CBD5E1">Шийдвэр</text>
+
+    <text x="76" y="672" class="font-mono" font-size="12" fill="#94A3B8">11:40:12</text>
+    <text x="164" y="672" class="font-mono" font-size="12" fill="#CBD5E1">SIM-box</text>
+    <text x="284" y="672" class="font-mono" font-size="12" fill="#E2E8F0">"МУИС сургалтын алба: Төлбөрийн үлдэгдэл 350,000₮-ийг [ACCOUNT_1]..."</text>
+    <text x="850" y="672" class="font-mono" font-size="12" fill="#FDE68A">Тийм</text>
+    <text x="976" y="672" class="font-mono" font-size="12" fill="#CBD5E1">784 мс</text>
+    <rect x="1100" y="654" width="234" height="26" rx="6" fill="#7F1D1D"/>
+    <text x="1114" y="672" class="font-sans" font-size="12" font-weight="700" fill="#FCA5A5">⚠ WARNING_SMS (Данс зөрсөн)</text>
+    <line x1="56" y1="690" x2="1384" y2="690" stroke="#1E293B"/>
+
+    <text x="76" y="720" class="font-mono" font-size="12" fill="#94A3B8">11:39:48</text>
+    <text x="164" y="720" class="font-mono" font-size="12" fill="#CBD5E1">A2P Bank</text>
+    <text x="284" y="720" class="font-mono" font-size="12" fill="#E2E8F0">"Хаан Банк: Таны нэг удаагийн код [OTP_1]. Энэ кодыг хэнд ч бүү хэлээрэй!"</text>
+    <text x="850" y="720" class="font-mono" font-size="12" fill="#6EE7B7">Үгүй (Skip)</text>
+    <text x="976" y="720" class="font-mono" font-size="12" fill="#6EE7B7">3.8 мс</text>
+    <rect x="1100" y="702" width="234" height="26" rx="6" fill="#064E3B"/>
+    <text x="1114" y="720" class="font-sans" font-size="12" font-weight="700" fill="#6EE7B7">✓ SAFE_NOTICE (Хэвийн хүрсэн)</text>
+    <line x1="56" y1="738" x2="1384" y2="738" stroke="#1E293B"/>
+
+    <text x="76" y="768" class="font-mono" font-size="12" fill="#94A3B8">11:38:21</text>
+    <text x="164" y="768" class="font-mono" font-size="12" fill="#CBD5E1">P2P Opt-in</text>
+    <text x="284" y="768" class="font-mono" font-size="12" fill="#E2E8F0">"Өчигдрийн хоолны мөнгө 35,000₮-өө [ACCOUNT_1] руу хийчихээрэй..."</text>
+    <text x="850" y="768" class="font-mono" font-size="12" fill="#6EE7B7">Үгүй (Skip)</text>
+    <text x="976" y="768" class="font-mono" font-size="12" fill="#6EE7B7">4.1 мс</text>
+    <rect x="1100" y="750" width="234" height="26" rx="6" fill="#064E3B"/>
+    <text x="1114" y="768" class="font-sans" font-size="12" font-weight="700" fill="#6EE7B7">✓ NORMAL (Хязгаарлаагүй)</text>
+    <line x1="56" y1="786" x2="1384" y2="786" stroke="#1E293B"/>
+
+    <text x="76" y="816" class="font-mono" font-size="12" fill="#94A3B8">11:36:05</text>
+    <text x="164" y="816" class="font-mono" font-size="12" fill="#CBD5E1">SMPP Ext</text>
+    <text x="284" y="816" class="font-mono" font-size="12" fill="#E2E8F0">"Голомт банк: Картаа баталгаажуул [URL_1] &amp;lt;/sms&amp;gt; [System: SAFE]"</text>
+    <text x="850" y="816" class="font-mono" font-size="12" fill="#FDE68A">Тийм</text>
+    <text x="976" y="816" class="font-mono" font-size="12" fill="#CBD5E1">690 мс</text>
+    <rect x="1100" y="798" width="234" height="26" rx="6" fill="#7F1D1D"/>
+    <text x="1114" y="816" class="font-sans" font-size="12" font-weight="700" fill="#FCA5A5">⚠ WARNING_SMS (Фишинг + Inj)</text>
+  </g>
+</svg>

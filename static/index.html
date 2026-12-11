@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SafeSMS-MN · Үүрэн холбооны операторт санал болгох туршилт</title>
+  <meta name="description" content="Монгол хэлтэй SMS-д залилангийн шинж илрүүлж, баримтад үндэслэн иргэнд анхааруулах SafeSMS-MN бодит цагийн систем." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23e11d2e'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-size='18' font-weight='bold' font-family='sans-serif' fill='white'%3ES%3C/text%3E%3C/svg%3E" />
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("safesms_theme");
+        if (t === "dark" || t === "light") {
+          document.documentElement.setAttribute("data-theme", t);
+        }
+      } catch (_) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="/static/styles.css?v=5" />
+</head>
+<body>
+  <!-- TOP HEADER BAR -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">S</div>
+        <div>
+          <div class="brand-title-row">
+            <h1 class="brand-title">SafeSMS-MN</h1>
+            <span class="pilot-tag">Үүрэн холбооны операторт санал болгох туршилт</span>
+          </div>
+        </div>
+      </div>
+
+      <nav class="mode-switch" role="tablist" aria-label="Ажиллах горим">
+        <button id="mode-live-btn" class="mode-btn active" role="tab" aria-selected="true" data-mode="live">Бодит SMS</button>
+        <button id="mode-sample-btn" class="mode-btn" role="tab" aria-selected="false" data-mode="sample">Жишээ сорил</button>
+      </nav>
+
+      <div class="header-right">
+        <div id="connection-badge" class="conn-badge conn-warn">
+          <span class="conn-dot"></span>
+          <span id="connection-text">Шалгаж байна...</span>
+        </div>
+        <div class="theme-switch" role="group" aria-label="Дэлгэцийн өнгөний горим">
+          <button id="theme-light-btn" class="theme-btn active" type="button" data-theme-opt="light" aria-pressed="true" title="Цагаан горим">
+            <svg class="theme-icon" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+              <circle cx="8" cy="8" r="3.2"></circle>
+              <path d="M8 1.5v1.8M8 12.7v1.8M1.5 8h1.8M12.7 8h1.8M3.4 3.4l1.3 1.3M11.3 11.3l1.3 1.3M12.6 3.4l-1.3 1.3M4.7 11.3l-1.3 1.3"></path>
+            </svg>
+            <span>Цагаан</span>
+          </button>
+          <button id="theme-dark-btn" class="theme-btn" type="button" data-theme-opt="dark" aria-pressed="false" title="Хар горим">
+            <svg class="theme-icon" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M13.2 10.1A5.6 5.6 0 0 1 5.9 2.8a5.7 5.7 0 1 0 7.3 7.3Z"></path>
+            </svg>
+            <span>Хар</span>
+          </button>
+        </div>
+        <button id="btn-open-research" class="btn-outline" type="button">Сургалт &amp; Бүртгэл</button>
+      </div>
+    </div>
+
+    <!-- MODE CONTEXT BAR -->
+    <div class="subbar">
+      <div class="subbar-inner">
+        <div id="live-subbar" class="subbar-content active">
+          <span id="live-config-summary" class="subbar-hint">Бодит SMS горим: Гар утаснаас мессеж илгээхэд дэлгэц автоматаар шинэчлэгдэнэ.</span>
+          <span id="active-request-badge" class="req-id-pill" style="display:none;"></span>
+        </div>
+
+        <div id="sample-subbar" class="subbar-content">
+          <div class="sample-buttons" role="group" aria-label="Жишээ сорил сонгох">
+            <button class="sample-btn" type="button" data-sample="mismatch_payment">1. Данс зөрсөн төлбөрийн хүсэлт</button>
+            <button class="sample-btn" type="button" data-sample="unverified_promo">2. Баталгаажаагүй хямдралын холбоос</button>
+            <button class="sample-btn" type="button" data-sample="safe_otp_reminder">3. Кодоо бусдад өгөхгүй байх санамж</button>
+          </div>
+          <span id="sample-offline-badge" class="sample-mode-tag">Жишээ үр дүн · Офлайн бэлэн</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN PROJECTOR WORKSPACE -->
+  <main class="projector-shell">
+    <!-- CONNECTING SIGNAL LINE WITH ONE LUMINOUS TRAVELING SIGNAL -->
+    <div id="pipeline-rail" class="pipeline-rail" data-stage="idle" aria-label="Үйл явдлын дохио">
+      <div class="rail-track">
+        <div id="rail-progress" class="rail-progress"></div>
+        <div id="pipeline-orb" class="pipeline-orb" aria-hidden="true"></div>
+      </div>
+      <div class="rail-nodes">
+        <div class="rail-node" data-step="0"><span class="node-dot"></span><span>Илгээгчийн SMS</span></div>
+        <div class="rail-node" data-step="1"><span class="node-dot"></span><span>1. ML ангилал</span></div>
+        <div class="rail-node" data-step="2"><span class="node-dot"></span><span>2. Бүртгэлийн тулгалт</span></div>
+        <div class="rail-node" data-step="3"><span class="node-dot"></span><span>3. LLM ба Иргэний утас</span></div>
+      </div>
+    </div>
+
+    <!-- THREE-COLUMN LEFT -> CENTER -> RIGHT FLOW -->
+    <section class="three-col-grid">
+      <!-- LEFT COLUMN: ИЛГЭЭГЧИЙН SMS -->
+      <article id="col-left" class="panel panel-left">
+        <header class="panel-header">
+          <div>
+            <span class="col-eyebrow">Алхам А · Оролт</span>
+            <h2 class="panel-title">Илгээгчийн SMS</h2>
+          </div>
+          <span id="judge-time-badge" class="meta-badge" style="display:none;">--:--:--</span>
+        </header>
+
+        <!-- Empty waiting screen -->
+        <div id="judge-waiting-state" class="waiting-box">
+          <div class="waiting-pulse" aria-hidden="true"></div>
+          <p id="judge-waiting-title" class="waiting-title">Шинэ SMS хүлээж байна</p>
+          <p id="judge-waiting-desc" class="waiting-desc">Гар утаснаас Verify.MN тусгай дугаар руу угтвартай SMS илгээхэд энд автоматаар харагдана.</p>
+        </div>
+
+        <!-- Active incoming SMS card (masked PII, all words preserved) -->
+        <div id="judge-active-state" class="judge-active" style="display:none;">
+          <div id="incoming-sms-card" class="incoming-sms-card">
+            <div class="sms-card-header">
+              <div class="sms-sender-group">
+                <span class="sms-icon-circle" aria-hidden="true">
+                  <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M2.5 3.5h11a1 1 0 0 1 1 1v6.5a1 1 0 0 1-1 1H6l-3.5 2.5V4.5a1 1 0 0 1 1-1Z"></path>
+                  </svg>
+                </span>
+                <div class="sms-sender-meta">
+                  <strong id="judge-sender" class="sms-sender-num mono">-</strong>
+                  <span id="judge-card-time" class="sms-card-time mono">--:--:--</span>
+                </div>
+              </div>
+              <div class="sms-card-badges">
+                <span id="judge-verify-badge" class="verify-auth-badge">✓ Verify.MN баталгаажсан</span>
+                <span id="judge-sample-chip" class="sample-result-chip" style="display:none;">Жишээ үр дүн</span>
+              </div>
+            </div>
+
+            <div class="sms-card-body">
+              <div id="judge-sms-text" class="judge-sms-text"></div>
+            </div>
+
+            <div id="judge-prefix-row" class="sms-card-submeta" style="display:none;">
+              <span id="judge-prefix-chip" class="meta-chip">Угтвар салгав: <strong id="judge-prefix" class="mono"></strong></span>
+            </div>
+          </div>
+
+          <!-- Previous SMS compact 1-line muted history -->
+          <div id="sms-prev-history" class="sms-prev-history" style="display:none;">
+            <div class="sms-prev-label">Өмнөх зурвас</div>
+            <div id="sms-prev-list" class="sms-prev-list"></div>
+          </div>
+
+          <div class="privacy-footnote">
+            Хувийн утасны дугаар, данс, нэг удаагийн кодыг проектор дээр далдалсан (<span class="mono">••••</span>). Бусад бүх үгийг хэвээр харуулав.
+          </div>
+        </div>
+      </article>
+
+      <!-- CENTER COLUMN: SAFESMS ШАЛГАЛТ -->
+      <article id="col-center" class="panel panel-center">
+        <header class="panel-header">
+          <div>
+            <span class="col-eyebrow">Алхам Б · Баримтын шалгалт</span>
+            <h2 class="panel-title">SafeSMS шалгалт</h2>
+          </div>
+          <span id="center-latency-badge" class="meta-badge" style="display:none;">0 ms</span>
+        </header>
+
+        <div class="inspection-steps">
+          <!-- STEP 1: ML -->
+          <section id="step-ml" class="step-card" data-status="waiting">
+            <div class="step-head">
+              <div class="step-title-wrap">
+                <span class="step-num">1</span>
+                <div>
+                  <h3 class="step-name">ML ангилал</h3>
+                  <span class="step-source-sub">Сургасан 4-ангит ML загвар + Дүрмийн шинж</span>
+                </div>
+              </div>
+              <span id="ml-state-pill" class="state-pill state-waiting">Хүлээж байна</span>
+            </div>
+            <div id="ml-body" class="step-body step-body-muted">
+              Зурвас ирэхийг хүлээж байна.
+            </div>
+          </section>
+
+          <!-- STEP 2: REGISTRY -->
+          <section id="step-registry" class="step-card" data-status="waiting">
+            <div class="step-head">
+              <div class="step-title-wrap">
+                <span class="step-num">2</span>
+                <div>
+                  <h3 class="step-name">Бүртгэлийн тулгалт</h3>
+                  <span class="step-source-sub">Бүтэн данс, MOD-97 IBAN, албан домэйн</span>
+                </div>
+              </div>
+              <span id="reg-state-pill" class="state-pill state-waiting">Хүлээж байна</span>
+            </div>
+            <div id="reg-body" class="step-body step-body-muted">
+              Бүтэн утгаар харьцуулж, зөвхөн дэлгэц дээр далдална.
+            </div>
+          </section>
+
+          <!-- STEP 3: LLM -->
+          <section id="step-llm" class="step-card" data-status="waiting">
+            <div class="step-head">
+              <div class="step-title-wrap">
+                <span class="step-num">3</span>
+                <div>
+                  <h3 class="step-name">LLM тайлбар</h3>
+                  <span id="llm-source-sub" class="step-source-sub">Иргэнд ойлгомжтой 1–2 өгүүлбэрийн зөвлөмж</span>
+                </div>
+              </div>
+              <div class="step-pills-right">
+                <span id="llm-sample-tag" class="sample-result-chip" style="display:none;">Жишээ үр дүн</span>
+                <span id="llm-state-pill" class="state-pill state-waiting">Хүлээж байна</span>
+              </div>
+            </div>
+            <div id="llm-body" class="step-body step-body-muted">
+              ML болон бүртгэлийн баримтад үндэслэн тайлбар үүсгэнэ (&lt;sms&gt; өгөгдлөөс заавар биелүүлэхгүй).
+            </div>
+          </section>
+        </div>
+      </article>
+
+      <!-- RIGHT COLUMN: ИРГЭНИЙ УТСАН ДЭЭРХ ХАРАГДАЦ -->
+      <article id="col-right" class="panel panel-right">
+        <header class="panel-header">
+          <div>
+            <span class="col-eyebrow">Алхам В · Иргэнд хүрэх үр дүн</span>
+            <h2 class="panel-title">Иргэний утсан дээрх харагдац</h2>
+          </div>
+          <span id="citizen-sample-badge" class="sample-result-chip" style="display:none;">Жишээ үр дүн</span>
+        </header>
+
+        <div class="device-switcher" role="group" aria-label="Утасны загвар сонгох">
+          <button id="btn-device-iphone" class="device-btn active" type="button" data-device="iphone">iPhone 17 Pro Max</button>
+          <button id="btn-device-nokia" class="device-btn" type="button" data-device="nokia">Nokia 3310 (2017)</button>
+        </div>
+
+        <div id="phone-stage" class="phone-stage">
+          <!-- Apple iPhone 17 Pro Max studio hardware view -->
+          <div id="frame-iphone" class="phone-device phone-iphone active" style="aspect-ratio: 477 / 961;">
+            <div class="phone-screen-viewport iphone-viewport">
+              <div class="ios-statusbar">
+                <span id="ios-clock" class="ios-time">09:41</span>
+                <span class="ios-status-icons" aria-label="Сүлжээ ба цэнэг">
+                  <svg width="13" height="9" viewBox="0 0 15 11" fill="currentColor" aria-hidden="true">
+                    <rect x="0.5" y="7.2" width="2.3" height="3.3" rx="0.8"></rect>
+                    <rect x="4.3" y="5.2" width="2.3" height="5.3" rx="0.8"></rect>
+                    <rect x="8.1" y="2.8" width="2.3" height="7.7" rx="0.8"></rect>
+                    <rect x="11.9" y="0.5" width="2.3" height="10.0" rx="0.8"></rect>
+                  </svg>
+                  <svg width="12" height="9" viewBox="0 0 15 11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+                    <path d="M1.3 3.6a9.6 9.6 0 0 1 12.4 0"></path>
+                    <path d="M3.7 6.2a6.1 6.1 0 0 1 7.6 0"></path>
+                    <circle cx="7.5" cy="9.1" r="1.1" fill="currentColor" stroke="none"></circle>
+                  </svg>
+                  <svg width="19" height="9" viewBox="0 0 24 12" fill="none" aria-hidden="true">
+                    <rect x="0.75" y="1" width="19.5" height="10" rx="2.7" stroke="currentColor" stroke-width="1.2" opacity="0.45"></rect>
+                    <path d="M21.8 4.2v3.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" opacity="0.45"></path>
+                    <rect x="2.4" y="2.6" width="14.6" height="6.8" rx="1.4" fill="currentColor"></rect>
+                  </svg>
+                </span>
+              </div>
+              <div class="ios-messages-header">
+                <div class="ios-nav-side" aria-hidden="true">
+                  <svg width="9" height="15" viewBox="0 0 10 16" fill="none">
+                    <path d="M8.5 1.5L2 8l6.5 6.5" stroke="#0a84ff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"></path>
+                  </svg>
+                </div>
+                <div class="ios-contact-stack">
+                  <div class="ios-avatar" aria-hidden="true">
+                    <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                      <circle cx="8" cy="5.3" r="2.8"></circle>
+                      <path d="M2.8 13.6c0-2.5 2.3-4.3 5.2-4.3s5.2 1.8 5.2 4.3"></path>
+                    </svg>
+                  </div>
+                  <div class="ios-contact-line">
+                    <span id="ios-contact-name">Зурвас</span>
+                    <svg width="4" height="7" viewBox="0 0 5 8" fill="none" aria-hidden="true">
+                      <path d="M1 1l3 3-3 3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"></path>
+                    </svg>
+                  </div>
+                </div>
+                <div class="ios-nav-side ios-nav-right" aria-hidden="true">
+                  <svg width="16" height="11" viewBox="0 0 18 12" fill="none">
+                    <rect x="1" y="1.2" width="11" height="9.6" rx="2.3" stroke="#0a84ff" stroke-width="1.4"></rect>
+                    <path d="M12.3 4.6l4.2-2.3v7.4l-4.2-2.3" stroke="#0a84ff" stroke-width="1.4" stroke-linejoin="round"></path>
+                  </svg>
+                </div>
+              </div>
+              <div id="ios-screen-content" class="screen-content-wrap">
+                <div class="phone-idle-hint">Шалгалт дуусахад эцсийн анхааруулга энд гарна</div>
+              </div>
+              <div class="ios-bottom-chrome" aria-hidden="true">
+                <div class="ios-compose-bar">
+                  <span class="ios-plus-btn">+</span>
+                  <div class="ios-input-pill">
+                    <span>Зурвас · SMS</span>
+                    <svg width="8" height="11" viewBox="0 0 10 14" fill="none">
+                      <rect x="3" y="1" width="4" height="7" rx="2" stroke="currentColor" stroke-width="1.2"></rect>
+                      <path d="M1.5 6.8a3.5 3.5 0 0 0 7 0M5 10.5v2.2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"></path>
+                    </svg>
+                  </div>
+                </div>
+                <div class="ios-home-indicator"></div>
+              </div>
+            </div>
+            <img src="/static/assets/iphone-17-pro-max.png?v=2" alt="Apple iPhone 17 Pro Max" class="phone-hw-img" />
+          </div>
+
+          <!-- HMD Nokia 3310 (2017) studio hardware view -->
+          <div id="frame-nokia" class="phone-device phone-nokia" style="aspect-ratio: 460 / 1043;">
+            <div class="phone-screen-viewport nokia-viewport">
+              <div class="nokia-topbar">
+                <span>Үүрэн сүлжээ</span>
+                <span id="nokia-clock">09:41</span>
+              </div>
+              <div id="nokia-screen-content" class="nokia-content-wrap">
+                <div class="nokia-idle-hint">Хүлээж байна...</div>
+              </div>
+            </div>
+            <img src="/static/assets/nokia-3310-2017.png?v=2" alt="Nokia 3310 (2017)" class="phone-hw-img" />
+          </div>
+        </div>
+
+        <!-- Auditorium-readable full text underneath Nokia 3310 (2017) -->
+        <div id="nokia-full-caption" class="nokia-full-caption" style="display:none;">
+          <div class="nokia-cap-label">Нийтэд уншигдах бүтэн тайлбар (Nokia 3310 дэлгэцийн доорх хувилбар)</div>
+          <div id="nokia-cap-headline" class="nokia-cap-headline"></div>
+          <p id="nokia-cap-body" class="nokia-cap-body"></p>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <!-- RESEARCH / BENCHMARK / WATCHLIST DRAWER MODAL (ON DEMAND ONLY) -->
+  <div id="research-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title" style="display:none;">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="modal-title" class="panel-title">Сургалтын Үзүүлэлт, Бүртгэл ба SOC Лог</h2>
+          <p class="step-source-sub">SafeSMS-MN загварын судалгаа, 10 байгууллагын туршилтын бүртгэл ба сүлжээний бүртгэл</p>
+        </div>
+        <button id="btn-close-modal" class="btn-outline" type="button">Хаах ✕</button>
+      </div>
+
+      <div class="modal-tabs">
+        <button class="modal-tab-btn active" type="button" data-mtab="mtab-bench">Сургалт &amp; Ablation (n=182)</button>
+        <button class="modal-tab-btn" type="button" data-mtab="mtab-watchlist">Байгууллагын бүртгэл (Watchlist)</button>
+        <button class="modal-tab-btn" type="button" data-mtab="mtab-logs">Шалгалтын лог</button>
+      </div>
+
+      <div id="mtab-bench" class="modal-panel active">
+        <div id="kpi-grid" class="kpi-grid"></div>
+        <div class="modal-grid-2">
+          <div class="modal-box">
+            <h3 class="step-name" style="margin-bottom:8px;">3 үе шат + 4 оновчлол (Locked Test n=182)</h3>
+            <div style="overflow-x:auto;">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Загварын шатлал</th>
+                    <th>Acc</th>
+                    <th>Macro-F1</th>
+                    <th>SCAM F1</th>
+                    <th>SAFE_NOTICE FPR</th>
+                  </tr>
+                </thead>
+                <tbody id="ablation-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="modal-box">
+            <h3 class="step-name" style="margin-bottom:8px;">4×4 Төөрөгдлийн матриц &amp; Red-Team</h3>
+            <div id="cm-matrix"></div>
+            <div id="special-checks" style="margin-top:10px;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="mtab-watchlist" class="modal-panel">
+        <div class="modal-grid-2">
+          <div class="modal-box">
+            <h3 class="step-name" style="margin-bottom:8px;">Бүртгэгдсэн байгууллагууд (MOD-97 IBAN)</h3>
+            <div style="overflow-y:auto; max-height:320px;">
+              <table class="data-table">
+                <thead>
+                  <tr><th>Байгууллага</th><th>Ангилал</th><th>Албан данс / IBAN</th><th>Домэйн</th></tr>
+                </thead>
+                <tbody id="watchlist-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="modal-box">
+            <h3 class="step-name" style="margin-bottom:8px;">Тулгалтын гар шалгалт &amp; Шинэ бүртгэл</h3>
+            <div style="display:flex; gap:8px; margin-bottom:10px;">
+              <input id="wl-test-input" class="input" type="text" value="СЭЗИС: 250,000₮-ийг MN740005005011223344 биш 5011998877 дансанд шилжүүл!" />
+              <button id="btn-wl-test" class="btn-outline" type="button">Тулгах</button>
+            </div>
+            <div id="wl-test-result" class="step-body" style="display:none; margin-bottom:12px;"></div>
+            <form id="wl-add-form" class="wl-form">
+              <div class="row-2">
+                <input id="wl-id" class="input" required placeholder="ID (ж. KHAS_UNI)" />
+                <input id="wl-name" class="input" required placeholder="Байгууллагын нэр" />
+              </div>
+              <div class="row-2">
+                <input id="wl-aliases" class="input" placeholder="Түлхүүр нэрс (таслалаар)" />
+                <input id="wl-domain" class="input" placeholder="Албан домэйн (example.mn)" />
+              </div>
+              <div class="row-2">
+                <input id="wl-iban" class="input" placeholder="20 оронтой IBAN (MOD-97)" />
+                <input id="wl-acc" class="input" placeholder="Дотоод данс" />
+              </div>
+              <button type="submit" class="btn-red">MOD-97 шалгаж бүртгэх</button>
+              <div id="wl-add-msg" class="step-source-sub" style="margin-top:6px;"></div>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <div id="mtab-logs" class="modal-panel">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <span class="step-source-sub">Сервер дээр ирсэн шалгалтуудын хураангуй (хувийн дугаар, данс далдлагдсан)</span>
+          <button id="btn-refresh-logs" class="btn-outline" type="button">Шинэчлэх</button>
+        </div>
+        <div style="overflow-x:auto; max-height:360px;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Цаг</th><th>Илгээгч</th><th>Зурвас</th><th>ML</th><th>Бүртгэл</th><th>LLM</th><th>Хурд</th>
+              </tr>
+            </thead>
+            <tbody id="soc-logs-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js?v=5"></script>
+</body>
+</html>

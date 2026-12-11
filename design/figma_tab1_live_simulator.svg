@@ -1,0 +1,217 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" fill="none">
+  <defs>
+    <style>
+      .font-sans { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+      .font-mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
+    </style>
+  </defs>
+
+  <g id="Canvas_Background">
+    <rect width="1440" height="900" fill="#F6F8FA"/>
+  </g>
+
+  <g id="Top_Navigation_Bar">
+    <rect x="0" y="0" width="1440" height="68" fill="#FFFFFF"/>
+    <line x1="0" y1="68" x2="1440" y2="68" stroke="#E2E8F0" stroke-width="1"/>
+
+    <g id="Brand_Logo">
+      <rect x="32" y="16" width="36" height="36" rx="10" fill="#0F172A"/>
+      <path d="M50 23L41 27V33.5C41 39.2 44.8 44.3 50 45.8C55.2 44.3 59 39.2 59 33.5V27L50 23Z" stroke="#38BDF8" stroke-width="2" fill="none"/>
+      <path d="M46.5 34L49 36.5L54 31" stroke="#34D399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="80" y="33" class="font-sans" font-size="16" font-weight="700" fill="#0F172A">SafeSMS-MN</text>
+      <text x="80" y="50" class="font-sans" font-size="12" fill="#64748B">Үүрэн операторын AI хамгаалалт</text>
+    </g>
+
+    <g id="Tab_Switchers">
+      <rect x="360" y="14" width="664" height="40" rx="10" fill="#F1F5F9"/>
+      <rect x="364" y="18" width="224" height="32" rx="8" fill="#FFFFFF"/>
+      <text x="476" y="39" text-anchor="middle" class="font-sans" font-size="13" font-weight="600" fill="#0F172A">1. Шууд Сүлжээний Демо</text>
+      <text x="698" y="39" text-anchor="middle" class="font-sans" font-size="13" font-weight="500" fill="#64748B">2. Сургалт ба Оновчлол</text>
+      <text x="916" y="39" text-anchor="middle" class="font-sans" font-size="13" font-weight="500" fill="#64748B">3. Баталгаат Дансны Сан</text>
+    </g>
+
+    <g id="Status_Pill">
+      <rect x="1146" y="18" width="262" height="32" rx="16" fill="#ECFDF5" stroke="#A7F3D0"/>
+      <circle cx="1164" cy="34" r="4" fill="#10B981"/>
+      <text x="1176" y="38" class="font-sans" font-size="12" font-weight="600" fill="#065F46">Shadow-Mode Идэвхтэй · 0 мс Саатал</text>
+    </g>
+  </g>
+
+  <g id="Col1_Sender_Panel">
+    <rect x="32" y="88" width="380" height="784" rx="16" fill="#FFFFFF" stroke="#E2E8F0"/>
+    <text x="56" y="122" class="font-sans" font-size="15" font-weight="700" fill="#0F172A">1. ИЛГЭЭГЧ ТАЛ</text>
+    <text x="56" y="142" class="font-sans" font-size="12" fill="#64748B">Шүүгч / Туршигчийн зурвас илгээх хэсэг</text>
+    <line x1="56" y1="158" x2="388" y2="158" stroke="#F1F5F9"/>
+
+    <g id="Channel_Radio_Selector">
+      <text x="56" y="182" class="font-sans" font-size="12" font-weight="600" fill="#334155">Илгээх сүлжээний суваг</text>
+      <rect x="56" y="194" width="160" height="38" rx="8" fill="#EFF6FF" stroke="#3B82F6"/>
+      <circle cx="74" cy="213" r="6" fill="#2563EB"/>
+      <circle cx="74" cy="213" r="2.5" fill="#FFFFFF"/>
+      <text x="88" y="217" class="font-sans" font-size="12" font-weight="600" fill="#1E3A8A">SIM-box / Bulk</text>
+
+      <rect x="228" y="194" width="160" height="38" rx="8" fill="#F8FAFC" stroke="#E2E8F0"/>
+      <circle cx="246" cy="213" r="6" stroke="#94A3B8" stroke-width="1.5" fill="#FFFFFF"/>
+      <text x="260" y="217" class="font-sans" font-size="12" font-weight="500" fill="#475569">Гадаад SMPP</text>
+    </g>
+
+    <g id="Quick_Scenario_Buttons">
+      <text x="56" y="262" class="font-sans" font-size="12" font-weight="600" fill="#334155">1 даралтын 4 бэлэн сорил</text>
+
+      <rect x="56" y="274" width="332" height="44" rx="10" fill="#F8FAFC" stroke="#E2E8F0"/>
+      <text x="72" y="294" class="font-sans" font-size="12" font-weight="600" fill="#0F172A">① OTP Санамж vs Фишинг</text>
+      <text x="72" y="310" class="font-sans" font-size="12" fill="#64748B">Үгүйсгэсэн санамжийг андуурахгүй ялгах</text>
+
+      <rect x="56" y="328" width="332" height="44" rx="10" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.5"/>
+      <text x="72" y="348" class="font-sans" font-size="12" font-weight="700" fill="#1D4ED8">② Найз vs МУИС (Ижил данс)</text>
+      <text x="72" y="364" class="font-sans" font-size="12" fill="#1E40AF">Байгууллагын нэр барихад данс тулгах</text>
+
+      <rect x="56" y="382" width="332" height="44" rx="10" fill="#F8FAFC" stroke="#E2E8F0"/>
+      <text x="72" y="402" class="font-sans" font-size="12" font-weight="600" fill="#0F172A">③ Латин галиг + Homoglyph</text>
+      <text x="72" y="418" class="font-sans" font-size="12" fill="#64748B">5ООО-12З4-56 болон MU1S бичиглэл барих</text>
+
+      <rect x="56" y="436" width="332" height="44" rx="10" fill="#F8FAFC" stroke="#E2E8F0"/>
+      <text x="72" y="456" class="font-sans" font-size="12" font-weight="600" fill="#0F172A">④ Prompt Injection халдлага</text>
+      <text x="72" y="472" class="font-sans" font-size="12" fill="#64748B">&lt;/sms&gt; таг эвдэх оролдлогыг хаах</text>
+    </g>
+
+    <g id="SMS_Input_Box">
+      <text x="56" y="512" class="font-sans" font-size="12" font-weight="600" fill="#334155">Илгээх SMS текст (Засаж бичих боломжтой)</text>
+      <rect x="56" y="524" width="332" height="172" rx="12" fill="#F8FAFC" stroke="#CBD5E1"/>
+      <text x="72" y="552" class="font-sans" font-size="13" font-weight="500" fill="#0F172A">МУИС сургалтын алба: Төлбөрийн</text>
+      <text x="72" y="574" class="font-sans" font-size="13" font-weight="500" fill="#0F172A">үлдэгдэл 350,000₮-ийг 5000123456</text>
+      <text x="72" y="596" class="font-sans" font-size="13" font-weight="500" fill="#0F172A">дансанд яаралтай тушаана уу.</text>
+      <text x="72" y="676" class="font-mono" font-size="12" fill="#64748B">Илгээгч: +976 8841-xxxx · 92 тэмдэгт</text>
+    </g>
+
+    <g id="Send_CTA_Button">
+      <rect x="56" y="720" width="332" height="48" rx="12" fill="#2563EB"/>
+      <text x="222" y="749" text-anchor="middle" class="font-sans" font-size="14" font-weight="700" fill="#FFFFFF">SMS Илгээх ➤</text>
+      <text x="222" y="794" text-anchor="middle" class="font-sans" font-size="12" fill="#64748B">Иргэний утас руу 0 мс сааталтай очно</text>
+    </g>
+  </g>
+
+  <g id="Col2_Operator_AI_Pipeline">
+    <rect x="432" y="88" width="556" height="784" rx="16" fill="#0F172A"/>
+    <text x="458" y="122" class="font-sans" font-size="15" font-weight="700" fill="#F8FAFC">2. ОПЕРАТОРЫН AI ШҮҮЛТҮҮР (SMSC &amp; SOC)</text>
+    <text x="458" y="142" class="font-sans" font-size="12" fill="#94A3B8">Бодит цагийн 2 шатлалт каскад ба данс тулгалт</text>
+    <line x1="458" y1="158" x2="962" y2="158" stroke="#1E293B"/>
+
+    <g id="Step0_Normalizer_PII">
+      <rect x="458" y="176" width="504" height="122" rx="12" fill="#1E293B" stroke="#334155"/>
+      <text x="476" y="202" class="font-sans" font-size="13" font-weight="700" fill="#38BDF8">Шат 0: Normalizer &amp; PII Масклалт</text>
+      <rect x="876" y="185" width="70" height="24" rx="6" fill="#0C4A6E"/>
+      <text x="911" y="201" text-anchor="middle" class="font-mono" font-size="12" font-weight="600" fill="#7DD3FC">0.6 мс</text>
+      <text x="476" y="228" class="font-sans" font-size="12" fill="#94A3B8">Илэрсэн бүтэц: Данс 5000123456 (10 орон) · Дүн 350,000₮</text>
+      <rect x="476" y="242" width="468" height="40" rx="8" fill="#0F172A"/>
+      <text x="490" y="266" class="font-mono" font-size="12" fill="#E2E8F0">Маск: "...үлдэгдэл 350,000₮-ийг [ACCOUNT_1] дансанд..."</text>
+    </g>
+
+    <g id="Step1_3Stage_ML_Classifier">
+      <rect x="458" y="314" width="504" height="236" rx="12" fill="#1E293B" stroke="#334155"/>
+      <text x="476" y="340" class="font-sans" font-size="13" font-weight="700" fill="#A7F3D0">Шат 1: 3-Шатлалт ML (E5 + Char TF-IDF)</text>
+      <rect x="876" y="323" width="70" height="24" rx="6" fill="#064E3B"/>
+      <text x="911" y="339" text-anchor="middle" class="font-mono" font-size="12" font-weight="600" fill="#6EE7B7">4.2 мс</text>
+
+      <text x="476" y="370" class="font-mono" font-size="12" font-weight="600" fill="#FCA5A5">SCAM_RISK</text>
+      <rect x="592" y="358" width="290" height="14" rx="4" fill="#0F172A"/>
+      <rect x="592" y="358" width="244" height="14" rx="4" fill="#EF4444"/>
+      <text x="894" y="370" class="font-mono" font-size="12" font-weight="700" fill="#FCA5A5">84%</text>
+
+      <text x="476" y="396" class="font-mono" font-size="12" fill="#94A3B8">NORMAL</text>
+      <rect x="592" y="384" width="290" height="14" rx="4" fill="#0F172A"/>
+      <rect x="592" y="384" width="24" height="14" rx="4" fill="#64748B"/>
+      <text x="894" y="396" class="font-mono" font-size="12" fill="#94A3B8">8%</text>
+
+      <text x="476" y="422" class="font-mono" font-size="12" fill="#94A3B8">SAFE_NOTICE</text>
+      <rect x="592" y="410" width="290" height="14" rx="4" fill="#0F172A"/>
+      <rect x="592" y="410" width="16" height="14" rx="4" fill="#10B981"/>
+      <text x="894" y="422" class="font-mono" font-size="12" fill="#94A3B8">5%</text>
+
+      <text x="476" y="448" class="font-mono" font-size="12" fill="#94A3B8">PROMO_SPAM</text>
+      <rect x="592" y="436" width="290" height="14" rx="4" fill="#0F172A"/>
+      <rect x="592" y="436" width="10" height="14" rx="4" fill="#F59E0B"/>
+      <text x="894" y="448" class="font-mono" font-size="12" fill="#94A3B8">3%</text>
+
+      <text x="476" y="478" class="font-mono" font-size="12" fill="#CBD5E1">Босго: τ_low = 0.25 · τ_high = 0.82 (Tier-2 LLM рүү орсон)</text>
+
+      <rect x="476" y="492" width="468" height="42" rx="8" fill="#0F172A" stroke="#334155"/>
+      <text x="490" y="510" class="font-sans" font-size="12" fill="#94A3B8">Хуучин түлхүүр үг: ⚠ "төлбөр" орсон тул эргэлзээтэй</text>
+      <text x="490" y="526" class="font-sans" font-size="12" font-weight="600" fill="#6EE7B7">SafeSMS-MN: ✅ Данс ба байгууллагыг LLM + Сангаар нягтлав</text>
+    </g>
+
+    <g id="Step2_LLM_And_Watchlist">
+      <rect x="458" y="566" width="504" height="196" rx="12" fill="#1E293B" stroke="#334155"/>
+      <text x="476" y="592" class="font-sans" font-size="13" font-weight="700" fill="#FDE68A">Шат 2: Сонгомол LLM JSON &amp; Дансны Тулгалт</text>
+      <rect x="866" y="575" width="80" height="24" rx="6" fill="#78350F"/>
+      <text x="906" y="591" text-anchor="middle" class="font-mono" font-size="12" font-weight="600" fill="#FDE68A">780 мс</text>
+
+      <rect x="476" y="608" width="468" height="58" rx="8" fill="#0F172A"/>
+      <text x="490" y="630" class="font-mono" font-size="12" fill="#E2E8F0">{"claimed_org_id": "MUIS", "intent": "TRANSFER_MONEY",</text>
+      <text x="490" y="650" class="font-mono" font-size="12" fill="#94A3B8"> "is_protective_warning": false, "p_injection": false}</text>
+
+      <rect x="476" y="678" width="468" height="68" rx="8" fill="#450A0A" stroke="#EF4444"/>
+      <text x="492" y="702" class="font-sans" font-size="12" font-weight="700" fill="#FCA5A5">❌ WATCHLIST ЗӨРЧИЛ (1-to-Many Бүртгэл)</text>
+      <text x="492" y="722" class="font-mono" font-size="12" fill="#FEE2E2">Ирсэн: 5000123456 ≠ МУИС Албан: MN51000500 5041009988</text>
+      <text x="492" y="738" class="font-sans" font-size="12" fill="#FECACA">Тайлбар: Байгууллагын нэр барьж бүртгэлгүй данс заасан</text>
+    </g>
+
+    <g id="Final_Decision_Banner">
+      <rect x="458" y="780" width="504" height="68" rx="12" fill="#DC2626"/>
+      <text x="480" y="809" class="font-sans" font-size="14" font-weight="700" fill="#FFFFFF">⚠️ ШИЙДВЭР: АРААС НЬ СЭРЭМЖЛҮҮЛЭХ SMS ИЛГЭЭХ</text>
+      <text x="480" y="831" class="font-sans" font-size="12" fill="#FEE2E2">Анхны SMS 0 мс-д хүрсэн · Сэрэмжлүүлэг 1.1 сек-д илгээгдлээ</text>
+    </g>
+  </g>
+
+  <g id="Col3_Recipient_Phone_ZeroClick">
+    <rect x="1008" y="88" width="400" height="784" rx="16" fill="#FFFFFF" stroke="#E2E8F0"/>
+    <text x="1032" y="122" class="font-sans" font-size="15" font-weight="700" fill="#0F172A">3. ХҮЛЭЭН АВАГЧ ИРГЭН</text>
+    <text x="1032" y="142" class="font-sans" font-size="12" fill="#64748B">Ямар ч апп, «Шалгах» товчгүй (Zero-Action)</text>
+
+    <g id="Device_Mode_Toggle">
+      <rect x="1032" y="158" width="352" height="38" rx="10" fill="#F1F5F9"/>
+      <rect x="1036" y="162" width="172" height="30" rx="8" fill="#FFFFFF"/>
+      <text x="1122" y="182" text-anchor="middle" class="font-sans" font-size="12" font-weight="700" fill="#0F172A">📱 Ухаалаг утас</text>
+      <text x="1296" y="182" text-anchor="middle" class="font-sans" font-size="12" font-weight="500" fill="#64748B">📟 Товчлууртай утас</text>
+    </g>
+
+    <g id="Phone_Mockup_Frame">
+      <rect x="1052" y="214" width="312" height="624" rx="34" fill="#0F172A"/>
+      <rect x="1064" y="226" width="288" height="600" rx="26" fill="#F8FAFC"/>
+      <rect x="1164" y="236" width="88" height="16" rx="8" fill="#0F172A"/>
+      <text x="1084" y="250" class="font-mono" font-size="12" font-weight="600" fill="#334155">11:40</text>
+      <text x="1318" y="250" text-anchor="end" class="font-mono" font-size="12" fill="#334155">4G</text>
+
+      <rect x="1064" y="264" width="288" height="44" fill="#FFFFFF"/>
+      <line x1="1064" y1="308" x2="1352" y2="308" stroke="#E2E8F0"/>
+      <text x="1208" y="291" text-anchor="middle" class="font-sans" font-size="14" font-weight="700" fill="#0F172A">Мессежүүд (SMS)</text>
+
+      <g id="Incoming_SMS_1">
+        <text x="1082" y="334" class="font-mono" font-size="12" font-weight="600" fill="#475569">+976 8841-xxxx · 11:40</text>
+        <rect x="1080" y="344" width="256" height="96" rx="14" fill="#FFFFFF" stroke="#E2E8F0"/>
+        <text x="1094" y="368" class="font-sans" font-size="12" fill="#0F172A">МУИС сургалтын алба: Төлбөрийн</text>
+        <text x="1094" y="388" class="font-sans" font-size="12" fill="#0F172A">үлдэгдэл 350,000₮-ийг 5000123456</text>
+        <text x="1094" y="408" class="font-sans" font-size="12" fill="#0F172A">дансанд яаралтай тушаана уу.</text>
+        <text x="1094" y="428" class="font-sans" font-size="12" fill="#10B981">✓ 0 мс сааталтай ирсэн</text>
+      </g>
+
+      <g id="Incoming_Operator_Warning_SMS">
+        <text x="1082" y="472" class="font-mono" font-size="12" font-weight="700" fill="#DC2626">⚠ OPERATOR-WARN · 11:40 (+1.1 сек)</text>
+        <rect x="1080" y="482" width="256" height="156" rx="14" fill="#FEF2F2" stroke="#EF4444" stroke-width="1.5"/>
+        <text x="1094" y="506" class="font-sans" font-size="12" font-weight="700" fill="#991B1B">[Оператор Сэрэмжлүүлэг]</text>
+        <text x="1094" y="528" class="font-sans" font-size="12" fill="#7F1D1D">Танд сая ирсэн зурваст "МУИС"</text>
+        <text x="1094" y="548" class="font-sans" font-size="12" fill="#7F1D1D">дурдагдсан боловч заасан данс</text>
+        <text x="1094" y="568" class="font-mono" font-size="12" font-weight="700" fill="#7F1D1D">(...3456) албан ёсны бүртгэлтэй</text>
+        <text x="1094" y="588" class="font-sans" font-size="12" font-weight="700" fill="#991B1B">ТААРАХГҮЙ байна.</text>
+        <text x="1094" y="616" class="font-sans" font-size="12" fill="#991B1B">Шилжүүлэхээс өмнө нягтална уу!</text>
+      </g>
+
+      <g id="Zero_Friction_Caption">
+        <rect x="1080" y="688" width="256" height="92" rx="12" fill="#EFF6FF" stroke="#BFDBFE"/>
+        <text x="1208" y="714" text-anchor="middle" class="font-sans" font-size="12" font-weight="700" fill="#1E3A8A">Иргэний үйлдэл = 0</text>
+        <text x="1208" y="736" text-anchor="middle" class="font-sans" font-size="12" fill="#1E40AF">Апп татахгүй · Линк хуулахгүй</text>
+        <text x="1208" y="756" text-anchor="middle" class="font-sans" font-size="12" fill="#1E40AF">Бүх төрлийн утсан дээр ажиллана</text>
+      </g>
+    </g>
+  </g>
+</svg>

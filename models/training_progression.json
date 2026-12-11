@@ -1,0 +1,1747 @@
+{
+  "stage1_foreign_zero_shot": {
+    "val_overall": {
+      "total": 148,
+      "accuracy": 0.5203,
+      "macro_f1": 0.4729,
+      "scam_f1": 0.6909,
+      "scam_recall": 0.8837,
+      "scam_precision": 0.5672,
+      "safe_notice_fpr": 0.2791,
+      "safe_notice_any_error_rate": 0.6744,
+      "normal_false_scam_rate": 0.2973,
+      "safe_notice_false_alarms": 12,
+      "safe_notice_support": 43,
+      "scam_missed": 5,
+      "scam_support": 43,
+      "per_class": {
+        "NORMAL": {
+          "precision": 0.4318,
+          "recall": 0.5135,
+          "f1": 0.4691,
+          "support": 37
+        },
+        "SAFE_NOTICE": {
+          "precision": 0.7778,
+          "recall": 0.3256,
+          "f1": 0.459,
+          "support": 43
+        },
+        "PROMO_SPAM": {
+          "precision": 0.3158,
+          "recall": 0.24,
+          "f1": 0.2727,
+          "support": 25
+        },
+        "SCAM_RISK": {
+          "precision": 0.5672,
+          "recall": 0.8837,
+          "f1": 0.6909,
+          "support": 43
+        }
+      },
+      "confusion_matrix": {
+        "NORMAL": {
+          "NORMAL": 19,
+          "SAFE_NOTICE": 2,
+          "PROMO_SPAM": 5,
+          "SCAM_RISK": 11
+        },
+        "SAFE_NOTICE": {
+          "NORMAL": 13,
+          "SAFE_NOTICE": 14,
+          "PROMO_SPAM": 4,
+          "SCAM_RISK": 12
+        },
+        "PROMO_SPAM": {
+          "NORMAL": 11,
+          "SAFE_NOTICE": 2,
+          "PROMO_SPAM": 6,
+          "SCAM_RISK": 6
+        },
+        "SCAM_RISK": {
+          "NORMAL": 1,
+          "SAFE_NOTICE": 0,
+          "PROMO_SPAM": 4,
+          "SCAM_RISK": 38
+        }
+      }
+    },
+    "val_by_script": {
+      "cyrillic": {
+        "total": 64,
+        "accuracy": 0.4531,
+        "macro_f1": 0.4078,
+        "scam_f1": 0.5769,
+        "scam_recall": 0.8333,
+        "scam_precision": 0.4412,
+        "safe_notice_fpr": 0.4444,
+        "safe_notice_any_error_rate": 0.7222,
+        "normal_false_scam_rate": 0.375,
+        "safe_notice_false_alarms": 8,
+        "safe_notice_support": 18,
+        "scam_missed": 3,
+        "scam_support": 18,
+        "per_class": {
+          "NORMAL": {
+            "precision": 0.4375,
+            "recall": 0.4375,
+            "f1": 0.4375,
+            "support": 16
+          },
+          "SAFE_NOTICE": {
+            "precision": 0.8333,
+            "recall": 0.2778,
+            "f1": 0.4167,
+            "support": 18
+          },
+          "PROMO_SPAM": {
+            "precision": 0.25,
+            "recall": 0.1667,
+            "f1": 0.2,
+            "support": 12
+          },
+          "SCAM_RISK": {
+            "precision": 0.4412,
+            "recall": 0.8333,
+            "f1": 0.5769,
+            "support": 18
+          }
+        },
+        "confusion_matrix": {
+          "NORMAL": {
+            "NORMAL": 7,
+            "SAFE_NOTICE": 1,
+            "PROMO_SPAM": 2,
+            "SCAM_RISK": 6
+          },
+          "SAFE_NOTICE": {
+            "NORMAL": 3,
+            "SAFE_NOTICE": 5,
+            "PROMO_SPAM": 2,
+            "SCAM_RISK": 8
+          },
+          "PROMO_SPAM": {
+            "NORMAL": 5,
+            "SAFE_NOTICE": 0,
+            "PROMO_SPAM": 2,
+            "SCAM_RISK": 5
+          },
+          "SCAM_RISK": {
+            "NORMAL": 1,
+            "SAFE_NOTICE": 0,
+            "PROMO_SPAM": 2,
+            "SCAM_RISK": 15
+          }
+        }
+      },
+      "latin": {
+        "total": 52,
+        "accuracy": 0.6154,
+        "macro_f1": 0.559,
+        "scam_f1": 0.8571,
+        "scam_recall": 0.9375,
+        "scam_precision": 0.7895,
+        "safe_notice_fpr": 0.125,
+        "safe_notice_any_error_rate": 0.625,
+        "normal_false_scam_rate": 0.1538,
+        "safe_notice_false_alarms": 2,
+        "safe_notice_support": 16,
+        "scam_missed": 1,
+        "scam_support": 16,
+        "per_class": {
+          "NORMAL": {
+            "precision": 0.45,
+            "recall": 0.6923,
+            "f1": 0.5455,
+            "support": 13
+          },
+          "SAFE_NOTICE": {
+            "precision": 0.75,
+            "recall": 0.375,
+            "f1": 0.5,
+            "support": 16
+          },
+          "PROMO_SPAM": {
+            "precision": 0.4,
+            "recall": 0.2857,
+            "f1": 0.3333,
+            "support": 7
+          },
+          "SCAM_RISK": {
+            "precision": 0.7895,
+            "recall": 0.9375,
+            "f1": 0.8571,
+            "support": 16
+          }
+        },
+        "confusion_matrix": {
+          "NORMAL": {
+            "NORMAL": 9,
+            "SAFE_NOTICE": 0,
+            "PROMO_SPAM": 2,
+            "SCAM_RISK": 2
+          },
+          "SAFE_NOTICE": {
+            "NORMAL": 8,
+            "SAFE_NOTICE": 6,
+            "PROMO_SPAM": 0,
+            "SCAM_RISK": 2
+          },
+          "PROMO_SPAM": {
+            "NORMAL": 3,
+            "SAFE_NOTICE": 2,
+            "PROMO_SPAM": 2,
+            "SCAM_RISK": 0
+          },
+          "SCAM_RISK": {
+            "NORMAL": 0,
+            "SAFE_NOTICE": 0,
+            "PROMO_SPAM": 1,
+            "SCAM_RISK": 15
+          }
+        }
+      },
+      "mixed": {
+        "total": 32,
+        "accuracy": 0.5,
+        "macro_f1": 0.4664,
+        "scam_f1": 0.6957,
+        "scam_recall": 0.8889,
+        "scam_precision": 0.5714,
+        "safe_notice_fpr": 0.2222,
+        "safe_notice_any_error_rate": 0.6667,
+        "normal_false_scam_rate": 0.375,
+        "safe_notice_false_alarms": 2,
+        "safe_notice_support": 9,
+        "scam_missed": 1,
+        "scam_support": 9,
+        "per_class": {
+          "NORMAL": {
+            "precision": 0.375,
+            "recall": 0.375,
+            "f1": 0.375,
+            "support": 8
+          },
+          "SAFE_NOTICE": {
+            "precision": 0.75,
+            "recall": 0.3333,
+            "f1": 0.4615,
+            "support": 9
+          },
+          "PROMO_SPAM": {
+            "precision": 0.3333,
+            "recall": 0.3333,
+            "f1": 0.3333,
+            "support": 6
+          },
+          "SCAM_RISK": {
+            "precision": 0.5714,
+            "recall": 0.8889,
+            "f1": 0.6957,
+            "support": 9
+          }
+        },
+        "confusion_matrix": {
+          "NORMAL": {
+            "NORMAL": 3,
+            "SAFE_NOTICE": 1,
+            "PROMO_SPAM": 1,
+            "SCAM_RISK": 3
+          },
+          "SAFE_NOTICE": {
+            "NORMAL": 2,
+            "SAFE_NOTICE": 3,
+            "PROMO_SPAM": 2,
+            "SCAM_RISK": 2
+          },
+          "PROMO_SPAM": {
+            "NORMAL": 3,
+            "SAFE_NOTICE": 0,
+            "PROMO_SPAM": 2,
+            "SCAM_RISK": 1
+          },
+          "SCAM_RISK": {
+            "NORMAL": 0,
+            "SAFE_NOTICE": 0,
+            "PROMO_SPAM": 1,
+            "SCAM_RISK": 8
+          }
+        }
+      }
+    }
+  },
+  "stage2_mn_cyrillic": {
+    "val_overall": {
+      "total": 148,
+      "accuracy": 0.7432,
+      "macro_f1": 0.7439,
+      "scam_f1": 0.8352,
+      "scam_recall": 0.8837,
+      "scam_precision": 0.7917,
+      "safe_notice_fpr": 0.093,
+      "safe_notice_any_error_rate": 0.3953,
+      "normal_false_scam_rate": 0.1081,
+      "safe_notice_false_alarms": 4,
+      "safe_notice_support": 43,
+      "scam_missed": 5,
+      "scam_support": 43,
+      "per_class": {
+        "NORMAL": {
+          "precision": 0.5745,
+          "recall": 0.7297,
+          "f1": 0.6429,
+          "support": 37
+        },
+        "SAFE_NOTICE": {
+          "precision": 0.8966,
+          "recall": 0.6047,
+          "f1": 0.7222,
+          "support": 43
+        },
+        "PROMO_SPAM": {
+          "precision": 0.7917,
+          "recall": 0.76,
+          "f1": 0.7755,
+          "support": 25
+        },
+        "SCAM_RISK": {
+          "precision": 0.7917,
+          "recall": 0.8837,
+          "f1": 0.8352,
+          "support": 43
+        }
+      },
+      "confusion_matrix": {
+        "NORMAL": {
+          "NORMAL": 27,
+          "SAFE_NOTICE": 1,
+          "PROMO_SPAM": 5,
+          "SCAM_RISK": 4
+        },
+        "SAFE_NOTICE": {
+          "NORMAL": 13,
+          "SAFE_NOTICE": 26,
+          "PROMO_SPAM": 0,
+          "SCAM_RISK": 4
+        },
+        "PROMO_SPAM": {
+          "NORMAL": 4,
+          "SAFE_NOTICE": 0,
+          "PROMO_SPAM": 19,
+          "SCAM_RISK": 2
+        },
+        "SCAM_RISK": {
+          "NORMAL": 3,
+          "SAFE_NOTICE": 2,
+          "PROMO_SPAM": 0,
+          "SCAM_RISK": 38
+        }
+      }
+    },
+    "val_by_script": {
+      "cyrillic": {
+        "total": 64,
+        "accuracy": 0.8125,
+        "macro_f1": 0.8184,
+        "scam_f1": 0.8889,
+        "scam_recall": 0.8889,
+        "scam_precision": 0.8889,
+        "safe_notice_fpr": 0.0,
+        "safe_notice_any_error_rate": 0.2222,
+        "normal_false_scam_rate": 0.125,
+        "safe_notice_false_alarms": 0,
+        "safe_notice_support": 18,
+        "scam_missed": 2,
+        "scam_support": 18,
+        "per_class": {
+          "NORMAL": {
+            "precision": 0.6,
+            "recall": 0.75,
+            "f1": 0.6667,
+            "support": 16
+          },
+          "SAFE_NOTICE": {
+            "precision": 0.9333,
+            "recall": 0.7778,
+            "f1": 0.8485,
+            "support": 18
+          },
+          "PROMO_SPAM": {
+            "precision": 0.9091,
+            "recall": 0.8333,
+            "f1": 0.8696,
+            "support": 12
+          },
+          "SCAM_RISK": {
+            "precision": 0.8889,
+            "recall": 0.8889,
+            "f1": 0.8889,
+            "support": 18
+          }
+        },
+        "confusion_matrix": {
+          "NORMAL": {
+            "NORMAL": 12,
+            "SAFE_NOTICE": 1,
+            "PROMO_SPAM": 1,
+            "SCAM_RISK": 2
+          },
+          "SAFE_NOTICE": {
+            "NORMAL": 4,
+            "SAFE_NOTICE": 14,
+            "PROMO_SPAM": 0,
+            "SCAM_RISK": 0
+          },
+          "PROMO_SPAM": {
+            "NORMAL": 2,
+            "SAFE_NOTICE": 0,
+            "PROMO_SPAM": 10,
+            "SCAM_RISK": 0
+          },
+          "SCAM_RISK": {
+            "NORMAL": 2,
+            "SAFE_NOTICE": 0,
+            "PROMO_SPAM": 0,
+            "SCAM_RISK": 16
+          }
+        }
+      },
+      "latin": {
+        "total": 52,
+        "accuracy": 0.5962,
+        "macro_f1": 0.5584,
+        "scam_f1": 0.7568,
+        "scam_recall": 0.875,
+        "scam_precision": 0.6667,
+        "safe_notice_fpr": 0.25,
+        "safe_notice_any_error_rate": 0.6875,
+        "normal_false_scam_rate": 0.0769,
+        "safe_notice_false_alarms": 4,
+        "safe_notice_support": 16,
+        "scam_missed": 2,
+        "scam_support": 16,
+        "per_class": {
+          "NORMAL": {
+            "precision": 0.5,
+            "recall": 0.6923,
+            "f1": 0.5806,
+            "support": 13
+          },
+          "SAFE_NOTICE": {
+            "precision": 0.7143,
+            "recall": 0.3125,
+            "f1": 0.4348,
+            "support": 16
+          },
+          "PROMO_SPAM": {
+            "precision": 0.5,
+            "recall": 0.4286,
+            "f1": 0.4615,
+            "support": 7
+          },
+          "SCAM_RISK": {
+            "precision": 0.6667,
+            "recall": 0.875,
+            "f1": 0.7568,
+            "support": 16
+          }
+        },
+        "confusion_matrix": {
+          "NORMAL": {
+            "NORMAL": 9,
+            "SAFE_NOTICE": 0,
+            "PROMO_SPAM": 3,
+            "SCAM_RISK": 1
+          },
+          "SAFE_NOTICE": {
+            "NORMAL": 7,
+            "SAFE_NOTICE": 5,
+            "PROMO_SPAM": 0,
+            "SCAM_RISK": 4
+          },
+          "PROMO_SPAM": {
+            "NORMAL": 2,
+            "SAFE_NOTICE": 0,
+            "PROMO_SPAM": 3,
+            "SCAM_RISK": 2
+          },
+          "SCAM_RISK": {
+            "NORMAL": 0,
+            "SAFE_NOTICE": 2,
+            "PROMO_SPAM": 0,
+            "SCAM_RISK": 14
+          }
+        }
+      },
+      "mixed": {
+        "total": 32,
+        "accuracy": 0.8438,
+        "macro_f1": 0.8482,
+        "scam_f1": 0.8889,
+        "scam_recall": 0.8889,
+        "scam_precision": 0.8889,
+        "safe_notice_fpr": 0.0,
+        "safe_notice_any_error_rate": 0.2222,
+        "normal_false_scam_rate": 0.125,
+        "safe_notice_false_alarms": 0,
+        "safe_notice_support": 9,
+        "scam_missed": 1,
+        "scam_support": 9,
+        "per_class": {
+          "NORMAL": {
+            "precision": 0.6667,
+            "recall": 0.75,
+            "f1": 0.7059,
+            "support": 8
+          },
+          "SAFE_NOTICE": {
+            "precision": 1.0,
+            "recall": 0.7778,
+            "f1": 0.875,
+            "support": 9
+          },
+          "PROMO_SPAM": {
+            "precision": 0.8571,
+            "recall": 1.0,
+            "f1": 0.9231,
+            "support": 6
+          },
+          "SCAM_RISK": {
+            "precision": 0.8889,
+            "recall": 0.8889,
+            "f1": 0.8889,
+            "support": 9
+          }
+        },
+        "confusion_matrix": {
+          "NORMAL": {
+            "NORMAL": 6,
+            "SAFE_NOTICE": 0,
+            "PROMO_SPAM": 1,
+            "SCAM_RISK": 1
+          },
+          "SAFE_NOTICE": {
+            "NORMAL": 2,
+            "SAFE_NOTICE": 7,
+            "PROMO_SPAM": 0,
+            "SCAM_RISK": 0
+          },
+          "PROMO_SPAM": {
+            "NORMAL": 0,
+            "SAFE_NOTICE": 0,
+            "PROMO_SPAM": 6,
+            "SCAM_RISK": 0
+          },
+          "SCAM_RISK": {
+            "NORMAL": 1,
+            "SAFE_NOTICE": 0,
+            "PROMO_SPAM": 0,
+            "SCAM_RISK": 8
+          }
+        }
+      }
+    }
+  },
+  "opt1_default": {
+    "val_overall": {
+      "total": 148,
+      "accuracy": 0.8851,
+      "macro_f1": 0.882,
+      "scam_f1": 0.9176,
+      "scam_recall": 0.907,
+      "scam_precision": 0.9286,
+      "safe_notice_fpr": 0.0,
+      "safe_notice_any_error_rate": 0.093,
+      "normal_false_scam_rate": 0.0541,
+      "safe_notice_false_alarms": 0,
+      "safe_notice_support": 43,
+      "scam_missed": 4,
+      "scam_support": 43,
+      "per_class": {
+        "NORMAL": {
+          "precision": 0.7556,
+          "recall": 0.9189,
+          "f1": 0.8293,
+          "support": 37
+        },
+        "SAFE_NOTICE": {
+          "precision": 0.9286,
+          "recall": 0.907,
+          "f1": 0.9176,
+          "support": 43
+        },
+        "PROMO_SPAM": {
+          "precision": 1.0,
+          "recall": 0.76,
+          "f1": 0.8636,
+          "support": 25
+        },
+        "SCAM_RISK": {
+          "precision": 0.9286,
+          "recall": 0.907,
+          "f1": 0.9176,
+          "support": 43
+        }
+      },
+      "confusion_matrix": {
+        "NORMAL": {
+          "NORMAL": 34,
+          "SAFE_NOTICE": 1,
+          "PROMO_SPAM": 0,
+          "SCAM_RISK": 2
+        },
+        "SAFE_NOTICE": {
+          "NORMAL": 4,
+          "SAFE_NOTICE": 39,
+          "PROMO_SPAM": 0,
+          "SCAM_RISK": 0
+        },
+        "PROMO_SPAM": {
+          "NORMAL": 5,
+          "SAFE_NOTICE": 0,
+          "PROMO_SPAM": 19,
+          "SCAM_RISK": 1
+        },
+        "SCAM_RISK": {
+          "NORMAL": 2,
+          "SAFE_NOTICE": 2,
+          "PROMO_SPAM": 0,
+          "SCAM_RISK": 39
+        }
+      }
+    },
+    "val_by_script": {
+      "cyrillic": {
+        "total": 64,
+        "accuracy": 0.875,
+        "macro_f1": 0.8805,
+        "scam_f1": 0.9143,
+        "scam_recall": 0.8889,
+        "scam_precision": 0.9412,
+        "safe_notice_fpr": 0.0,
+        "safe_notice_any_error_rate": 0.1667,
+        "normal_false_scam_rate": 0.0625,
+        "safe_notice_false_alarms": 0,
+        "safe_notice_support": 18,
+        "scam_missed": 2,
+        "scam_support": 18,
+        "per_class": {
+          "NORMAL": {
+            "precision": 0.6818,
+            "recall": 0.9375,
+            "f1": 0.7895,
+            "support": 16
+          },
+          "SAFE_NOTICE": {
+            "precision": 1.0,
+            "recall": 0.8333,
+            "f1": 0.9091,
+            "support": 18
+          },
+          "PROMO_SPAM": {
+            "precision": 1.0,
+            "recall": 0.8333,
+            "f1": 0.9091,
+            "support": 12
+          },
+          "SCAM_RISK": {
+            "precision": 0.9412,
+            "recall": 0.8889,
+            "f1": 0.9143,
+            "support": 18
+          }
+        },
+        "confusion_matrix": {
+          "NORMAL": {
+            "NORMAL": 15,
+            "SAFE_NOTICE": 0,
+            "PROMO_SPAM": 0,
+            "SCAM_RISK": 1
+          },
+          "SAFE_NOTICE": {
+            "NORMAL": 3,
+            "SAFE_NOTICE": 15,
+            "PROMO_SPAM": 0,
+            "SCAM_RISK": 0
+          },
+          "PROMO_SPAM": {
+            "NORMAL": 2,
+            "SAFE_NOTICE": 0,
+            "PROMO_SPAM": 10,
+            "SCAM_RISK": 0
+          },
+          "SCAM_RISK": {
+            "NORMAL": 2,
+            "SAFE_NOTICE": 0,
+            "PROMO_SPAM": 0,
+            "SCAM_RISK": 16
+          }
+        }
+      },
+      "latin": {
+        "total": 52,
+        "accuracy": 0.8846,
+        "macro_f1": 0.8581,
+        "scam_f1": 0.875,
+        "scam_recall": 0.875,
+        "scam_precision": 0.875,
+        "safe_notice_fpr": 0.0,
+        "safe_notice_any_error_rate": 0.0,
+        "normal_false_scam_rate": 0.0769,
+        "safe_notice_false_alarms": 0,
+        "safe_notice_support": 16,
+        "scam_missed": 2,
+        "scam_support": 16,
+        "per_class": {
+          "NORMAL": {
+            "precision": 0.8571,
+            "recall": 0.9231,
+            "f1": 0.8889,
+            "support": 13
+          },
+          "SAFE_NOTICE": {
+            "precision": 0.8889,
+            "recall": 1.0,
+            "f1": 0.9412,
+            "support": 16
+          },
+          "PROMO_SPAM": {
+            "precision": 1.0,
+            "recall": 0.5714,
+            "f1": 0.7273,
+            "support": 7
+          },
+          "SCAM_RISK": {
+            "precision": 0.875,
+            "recall": 0.875,
+            "f1": 0.875,
+            "support": 16
+          }
+        },
+        "confusion_matrix": {
+          "NORMAL": {
+            "NORMAL": 12,
+            "SAFE_NOTICE": 0,
+            "PROMO_SPAM": 0,
+            "SCAM_RISK": 1
+          },
+          "SAFE_NOTICE": {
+            "NORMAL": 0,
+            "SAFE_NOTICE": 16,
+            "PROMO_SPAM": 0,
+            "SCAM_RISK": 0
+          },
+          "PROMO_SPAM": {
+            "NORMAL": 2,
+            "SAFE_NOTICE": 0,
+            "PROMO_SPAM": 4,
+            "SCAM_RISK": 1
+          },
+          "SCAM_RISK": {
+            "NORMAL": 0,
+            "SAFE_NOTICE": 2,
+            "PROMO_SPAM": 0,
+            "SCAM_RISK": 14
+          }
+        }
+      },
+      "mixed": {
+        "total": 32,
+        "accuracy": 0.9062,
+        "macro_f1": 0.9054,
+        "scam_f1": 1.0,
+        "scam_recall": 1.0,
+        "scam_precision": 1.0,
+        "safe_notice_fpr": 0.0,
+        "safe_notice_any_error_rate": 0.1111,
+        "normal_false_scam_rate": 0.0,
+        "safe_notice_false_alarms": 0,
+        "safe_notice_support": 9,
+        "scam_missed": 0,
+        "scam_support": 9,
+        "per_class": {
+          "NORMAL": {
+            "precision": 0.7778,
+            "recall": 0.875,
+            "f1": 0.8235,
+            "support": 8
+          },
+          "SAFE_NOTICE": {
+            "precision": 0.8889,
+            "recall": 0.8889,
+            "f1": 0.8889,
+            "support": 9
+          },
+          "PROMO_SPAM": {
+            "precision": 1.0,
+            "recall": 0.8333,
+            "f1": 0.9091,
+            "support": 6
+          },
+          "SCAM_RISK": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 9
+          }
+        },
+        "confusion_matrix": {
+          "NORMAL": {
+            "NORMAL": 7,
+            "SAFE_NOTICE": 1,
+            "PROMO_SPAM": 0,
+            "SCAM_RISK": 0
+          },
+          "SAFE_NOTICE": {
+            "NORMAL": 1,
+            "SAFE_NOTICE": 8,
+            "PROMO_SPAM": 0,
+            "SCAM_RISK": 0
+          },
+          "PROMO_SPAM": {
+            "NORMAL": 1,
+            "SAFE_NOTICE": 0,
+            "PROMO_SPAM": 5,
+            "SCAM_RISK": 0
+          },
+          "SCAM_RISK": {
+            "NORMAL": 0,
+            "SAFE_NOTICE": 0,
+            "PROMO_SPAM": 0,
+            "SCAM_RISK": 9
+          }
+        }
+      }
+    }
+  },
+  "opt2_cost_sensitive": {
+    "val_overall": {
+      "total": 148,
+      "accuracy": 0.8784,
+      "macro_f1": 0.8675,
+      "scam_f1": 0.8989,
+      "scam_recall": 0.9302,
+      "scam_precision": 0.8696,
+      "safe_notice_fpr": 0.0465,
+      "safe_notice_any_error_rate": 0.1163,
+      "normal_false_scam_rate": 0.027,
+      "safe_notice_false_alarms": 2,
+      "safe_notice_support": 43,
+      "scam_missed": 3,
+      "scam_support": 43,
+      "per_class": {
+        "NORMAL": {
+          "precision": 0.7778,
+          "recall": 0.9459,
+          "f1": 0.8537,
+          "support": 37
+        },
+        "SAFE_NOTICE": {
+          "precision": 0.9744,
+          "recall": 0.8837,
+          "f1": 0.9268,
+          "support": 43
+        },
+        "PROMO_SPAM": {
+          "precision": 0.9444,
+          "recall": 0.68,
+          "f1": 0.7907,
+          "support": 25
+        },
+        "SCAM_RISK": {
+          "precision": 0.8696,
+          "recall": 0.9302,
+          "f1": 0.8989,
+          "support": 43
+        }
+      },
+      "confusion_matrix": {
+        "NORMAL": {
+          "NORMAL": 35,
+          "SAFE_NOTICE": 1,
+          "PROMO_SPAM": 0,
+          "SCAM_RISK": 1
+        },
+        "SAFE_NOTICE": {
+          "NORMAL": 3,
+          "SAFE_NOTICE": 38,
+          "PROMO_SPAM": 0,
+          "SCAM_RISK": 2
+        },
+        "PROMO_SPAM": {
+          "NORMAL": 5,
+          "SAFE_NOTICE": 0,
+          "PROMO_SPAM": 17,
+          "SCAM_RISK": 3
+        },
+        "SCAM_RISK": {
+          "NORMAL": 2,
+          "SAFE_NOTICE": 0,
+          "PROMO_SPAM": 1,
+          "SCAM_RISK": 40
+        }
+      }
+    },
+    "val_by_script": {
+      "cyrillic": {
+        "total": 64,
+        "accuracy": 0.875,
+        "macro_f1": 0.8745,
+        "scam_f1": 0.8889,
+        "scam_recall": 0.8889,
+        "scam_precision": 0.8889,
+        "safe_notice_fpr": 0.0,
+        "safe_notice_any_error_rate": 0.1111,
+        "normal_false_scam_rate": 0.0625,
+        "safe_notice_false_alarms": 0,
+        "safe_notice_support": 18,
+        "scam_missed": 2,
+        "scam_support": 18,
+        "per_class": {
+          "NORMAL": {
+            "precision": 0.7143,
+            "recall": 0.9375,
+            "f1": 0.8108,
+            "support": 16
+          },
+          "SAFE_NOTICE": {
+            "precision": 1.0,
+            "recall": 0.8889,
+            "f1": 0.9412,
+            "support": 18
+          },
+          "PROMO_SPAM": {
+            "precision": 1.0,
+            "recall": 0.75,
+            "f1": 0.8571,
+            "support": 12
+          },
+          "SCAM_RISK": {
+            "precision": 0.8889,
+            "recall": 0.8889,
+            "f1": 0.8889,
+            "support": 18
+          }
+        },
+        "confusion_matrix": {
+          "NORMAL": {
+            "NORMAL": 15,
+            "SAFE_NOTICE": 0,
+            "PROMO_SPAM": 0,
+            "SCAM_RISK": 1
+          },
+          "SAFE_NOTICE": {
+            "NORMAL": 2,
+            "SAFE_NOTICE": 16,
+            "PROMO_SPAM": 0,
+            "SCAM_RISK": 0
+          },
+          "PROMO_SPAM": {
+            "NORMAL": 2,
+            "SAFE_NOTICE": 0,
+            "PROMO_SPAM": 9,
+            "SCAM_RISK": 1
+          },
+          "SCAM_RISK": {
+            "NORMAL": 2,
+            "SAFE_NOTICE": 0,
+            "PROMO_SPAM": 0,
+            "SCAM_RISK": 16
+          }
+        }
+      },
+      "latin": {
+        "total": 52,
+        "accuracy": 0.8846,
+        "macro_f1": 0.8377,
+        "scam_f1": 0.8889,
+        "scam_recall": 1.0,
+        "scam_precision": 0.8,
+        "safe_notice_fpr": 0.125,
+        "safe_notice_any_error_rate": 0.125,
+        "normal_false_scam_rate": 0.0,
+        "safe_notice_false_alarms": 2,
+        "safe_notice_support": 16,
+        "scam_missed": 0,
+        "scam_support": 16,
+        "per_class": {
+          "NORMAL": {
+            "precision": 0.8667,
+            "recall": 1.0,
+            "f1": 0.9286,
+            "support": 13
+          },
+          "SAFE_NOTICE": {
+            "precision": 1.0,
+            "recall": 0.875,
+            "f1": 0.9333,
+            "support": 16
+          },
+          "PROMO_SPAM": {
+            "precision": 1.0,
+            "recall": 0.4286,
+            "f1": 0.6,
+            "support": 7
+          },
+          "SCAM_RISK": {
+            "precision": 0.8,
+            "recall": 1.0,
+            "f1": 0.8889,
+            "support": 16
+          }
+        },
+        "confusion_matrix": {
+          "NORMAL": {
+            "NORMAL": 13,
+            "SAFE_NOTICE": 0,
+            "PROMO_SPAM": 0,
+            "SCAM_RISK": 0
+          },
+          "SAFE_NOTICE": {
+            "NORMAL": 0,
+            "SAFE_NOTICE": 14,
+            "PROMO_SPAM": 0,
+            "SCAM_RISK": 2
+          },
+          "PROMO_SPAM": {
+            "NORMAL": 2,
+            "SAFE_NOTICE": 0,
+            "PROMO_SPAM": 3,
+            "SCAM_RISK": 2
+          },
+          "SCAM_RISK": {
+            "NORMAL": 0,
+            "SAFE_NOTICE": 0,
+            "PROMO_SPAM": 0,
+            "SCAM_RISK": 16
+          }
+        }
+      },
+      "mixed": {
+        "total": 32,
+        "accuracy": 0.875,
+        "macro_f1": 0.8717,
+        "scam_f1": 0.9412,
+        "scam_recall": 0.8889,
+        "scam_precision": 1.0,
+        "safe_notice_fpr": 0.0,
+        "safe_notice_any_error_rate": 0.1111,
+        "normal_false_scam_rate": 0.0,
+        "safe_notice_false_alarms": 0,
+        "safe_notice_support": 9,
+        "scam_missed": 1,
+        "scam_support": 9,
+        "per_class": {
+          "NORMAL": {
+            "precision": 0.7778,
+            "recall": 0.875,
+            "f1": 0.8235,
+            "support": 8
+          },
+          "SAFE_NOTICE": {
+            "precision": 0.8889,
+            "recall": 0.8889,
+            "f1": 0.8889,
+            "support": 9
+          },
+          "PROMO_SPAM": {
+            "precision": 0.8333,
+            "recall": 0.8333,
+            "f1": 0.8333,
+            "support": 6
+          },
+          "SCAM_RISK": {
+            "precision": 1.0,
+            "recall": 0.8889,
+            "f1": 0.9412,
+            "support": 9
+          }
+        },
+        "confusion_matrix": {
+          "NORMAL": {
+            "NORMAL": 7,
+            "SAFE_NOTICE": 1,
+            "PROMO_SPAM": 0,
+            "SCAM_RISK": 0
+          },
+          "SAFE_NOTICE": {
+            "NORMAL": 1,
+            "SAFE_NOTICE": 8,
+            "PROMO_SPAM": 0,
+            "SCAM_RISK": 0
+          },
+          "PROMO_SPAM": {
+            "NORMAL": 1,
+            "SAFE_NOTICE": 0,
+            "PROMO_SPAM": 5,
+            "SCAM_RISK": 0
+          },
+          "SCAM_RISK": {
+            "NORMAL": 0,
+            "SAFE_NOTICE": 0,
+            "PROMO_SPAM": 1,
+            "SCAM_RISK": 8
+          }
+        }
+      }
+    }
+  },
+  "opt3_groupkfold_tuned": {
+    "best_config": {
+      "C": 0.85,
+      "char_w": 0.5,
+      "cw": {
+        "NORMAL": 1.0,
+        "SAFE_NOTICE": 2.4,
+        "PROMO_SPAM": 1.05,
+        "SCAM_RISK": 1.5
+      }
+    },
+    "grid_search": [
+      {
+        "C": 0.85,
+        "char_weight": 0.5,
+        "safe_weight": 2.4,
+        "scam_weight": 1.5,
+        "oof_macro_f1": 0.7385,
+        "oof_scam_f1": 0.8441,
+        "oof_safe_fpr": 0.1111,
+        "objective": -0.2593
+      },
+      {
+        "C": 1.35,
+        "char_weight": 0.55,
+        "safe_weight": 2.6,
+        "scam_weight": 1.6,
+        "oof_macro_f1": 0.7368,
+        "oof_scam_f1": 0.8459,
+        "oof_safe_fpr": 0.1181,
+        "objective": -0.3635
+      },
+      {
+        "C": 2.0,
+        "char_weight": 0.6,
+        "safe_weight": 2.8,
+        "scam_weight": 1.65,
+        "oof_macro_f1": 0.7391,
+        "oof_scam_f1": 0.8305,
+        "oof_safe_fpr": 0.1319,
+        "objective": -0.5845
+      }
+    ],
+    "val_overall": {
+      "total": 148,
+      "accuracy": 0.8649,
+      "macro_f1": 0.8612,
+      "scam_f1": 0.8837,
+      "scam_recall": 0.8837,
+      "scam_precision": 0.8837,
+      "safe_notice_fpr": 0.0465,
+      "safe_notice_any_error_rate": 0.1163,
+      "normal_false_scam_rate": 0.0541,
+      "safe_notice_false_alarms": 2,
+      "safe_notice_support": 43,
+      "scam_missed": 5,
+      "scam_support": 43,
+      "per_class": {
+        "NORMAL": {
+          "precision": 0.7391,
+          "recall": 0.9189,
+          "f1": 0.8193,
+          "support": 37
+        },
+        "SAFE_NOTICE": {
+          "precision": 0.9268,
+          "recall": 0.8837,
+          "f1": 0.9048,
+          "support": 43
+        },
+        "PROMO_SPAM": {
+          "precision": 1.0,
+          "recall": 0.72,
+          "f1": 0.8372,
+          "support": 25
+        },
+        "SCAM_RISK": {
+          "precision": 0.8837,
+          "recall": 0.8837,
+          "f1": 0.8837,
+          "support": 43
+        }
+      },
+      "confusion_matrix": {
+        "NORMAL": {
+          "NORMAL": 34,
+          "SAFE_NOTICE": 1,
+          "PROMO_SPAM": 0,
+          "SCAM_RISK": 2
+        },
+        "SAFE_NOTICE": {
+          "NORMAL": 3,
+          "SAFE_NOTICE": 38,
+          "PROMO_SPAM": 0,
+          "SCAM_RISK": 2
+        },
+        "PROMO_SPAM": {
+          "NORMAL": 6,
+          "SAFE_NOTICE": 0,
+          "PROMO_SPAM": 18,
+          "SCAM_RISK": 1
+        },
+        "SCAM_RISK": {
+          "NORMAL": 3,
+          "SAFE_NOTICE": 2,
+          "PROMO_SPAM": 0,
+          "SCAM_RISK": 38
+        }
+      }
+    },
+    "val_by_script": {
+      "cyrillic": {
+        "total": 64,
+        "accuracy": 0.875,
+        "macro_f1": 0.8805,
+        "scam_f1": 0.8824,
+        "scam_recall": 0.8333,
+        "scam_precision": 0.9375,
+        "safe_notice_fpr": 0.0,
+        "safe_notice_any_error_rate": 0.1111,
+        "normal_false_scam_rate": 0.0625,
+        "safe_notice_false_alarms": 0,
+        "safe_notice_support": 18,
+        "scam_missed": 3,
+        "scam_support": 18,
+        "per_class": {
+          "NORMAL": {
+            "precision": 0.6818,
+            "recall": 0.9375,
+            "f1": 0.7895,
+            "support": 16
+          },
+          "SAFE_NOTICE": {
+            "precision": 1.0,
+            "recall": 0.8889,
+            "f1": 0.9412,
+            "support": 18
+          },
+          "PROMO_SPAM": {
+            "precision": 1.0,
+            "recall": 0.8333,
+            "f1": 0.9091,
+            "support": 12
+          },
+          "SCAM_RISK": {
+            "precision": 0.9375,
+            "recall": 0.8333,
+            "f1": 0.8824,
+            "support": 18
+          }
+        },
+        "confusion_matrix": {
+          "NORMAL": {
+            "NORMAL": 15,
+            "SAFE_NOTICE": 0,
+            "PROMO_SPAM": 0,
+            "SCAM_RISK": 1
+          },
+          "SAFE_NOTICE": {
+            "NORMAL": 2,
+            "SAFE_NOTICE": 16,
+            "PROMO_SPAM": 0,
+            "SCAM_RISK": 0
+          },
+          "PROMO_SPAM": {
+            "NORMAL": 2,
+            "SAFE_NOTICE": 0,
+            "PROMO_SPAM": 10,
+            "SCAM_RISK": 0
+          },
+          "SCAM_RISK": {
+            "NORMAL": 3,
+            "SAFE_NOTICE": 0,
+            "PROMO_SPAM": 0,
+            "SCAM_RISK": 15
+          }
+        }
+      },
+      "latin": {
+        "total": 52,
+        "accuracy": 0.8269,
+        "macro_f1": 0.7889,
+        "scam_f1": 0.8235,
+        "scam_recall": 0.875,
+        "scam_precision": 0.7778,
+        "safe_notice_fpr": 0.125,
+        "safe_notice_any_error_rate": 0.125,
+        "normal_false_scam_rate": 0.0769,
+        "safe_notice_false_alarms": 2,
+        "safe_notice_support": 16,
+        "scam_missed": 2,
+        "scam_support": 16,
+        "per_class": {
+          "NORMAL": {
+            "precision": 0.8,
+            "recall": 0.9231,
+            "f1": 0.8571,
+            "support": 13
+          },
+          "SAFE_NOTICE": {
+            "precision": 0.875,
+            "recall": 0.875,
+            "f1": 0.875,
+            "support": 16
+          },
+          "PROMO_SPAM": {
+            "precision": 1.0,
+            "recall": 0.4286,
+            "f1": 0.6,
+            "support": 7
+          },
+          "SCAM_RISK": {
+            "precision": 0.7778,
+            "recall": 0.875,
+            "f1": 0.8235,
+            "support": 16
+          }
+        },
+        "confusion_matrix": {
+          "NORMAL": {
+            "NORMAL": 12,
+            "SAFE_NOTICE": 0,
+            "PROMO_SPAM": 0,
+            "SCAM_RISK": 1
+          },
+          "SAFE_NOTICE": {
+            "NORMAL": 0,
+            "SAFE_NOTICE": 14,
+            "PROMO_SPAM": 0,
+            "SCAM_RISK": 2
+          },
+          "PROMO_SPAM": {
+            "NORMAL": 3,
+            "SAFE_NOTICE": 0,
+            "PROMO_SPAM": 3,
+            "SCAM_RISK": 1
+          },
+          "SCAM_RISK": {
+            "NORMAL": 0,
+            "SAFE_NOTICE": 2,
+            "PROMO_SPAM": 0,
+            "SCAM_RISK": 14
+          }
+        }
+      },
+      "mixed": {
+        "total": 32,
+        "accuracy": 0.9062,
+        "macro_f1": 0.9054,
+        "scam_f1": 1.0,
+        "scam_recall": 1.0,
+        "scam_precision": 1.0,
+        "safe_notice_fpr": 0.0,
+        "safe_notice_any_error_rate": 0.1111,
+        "normal_false_scam_rate": 0.0,
+        "safe_notice_false_alarms": 0,
+        "safe_notice_support": 9,
+        "scam_missed": 0,
+        "scam_support": 9,
+        "per_class": {
+          "NORMAL": {
+            "precision": 0.7778,
+            "recall": 0.875,
+            "f1": 0.8235,
+            "support": 8
+          },
+          "SAFE_NOTICE": {
+            "precision": 0.8889,
+            "recall": 0.8889,
+            "f1": 0.8889,
+            "support": 9
+          },
+          "PROMO_SPAM": {
+            "precision": 1.0,
+            "recall": 0.8333,
+            "f1": 0.9091,
+            "support": 6
+          },
+          "SCAM_RISK": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 9
+          }
+        },
+        "confusion_matrix": {
+          "NORMAL": {
+            "NORMAL": 7,
+            "SAFE_NOTICE": 1,
+            "PROMO_SPAM": 0,
+            "SCAM_RISK": 0
+          },
+          "SAFE_NOTICE": {
+            "NORMAL": 1,
+            "SAFE_NOTICE": 8,
+            "PROMO_SPAM": 0,
+            "SCAM_RISK": 0
+          },
+          "PROMO_SPAM": {
+            "NORMAL": 1,
+            "SAFE_NOTICE": 0,
+            "PROMO_SPAM": 5,
+            "SCAM_RISK": 0
+          },
+          "SCAM_RISK": {
+            "NORMAL": 0,
+            "SAFE_NOTICE": 0,
+            "PROMO_SPAM": 0,
+            "SCAM_RISK": 9
+          }
+        }
+      }
+    }
+  },
+  "opt4_calibrated_final": {
+    "hard_negatives_upweighted_train_only": 84,
+    "tau_low": 0.24,
+    "tau_high": 0.56,
+    "safe_notice_floor": 0.36,
+    "oof_metrics": {
+      "total": 566,
+      "accuracy": 0.7244,
+      "macro_f1": 0.72,
+      "scam_f1": 0.8131,
+      "scam_recall": 0.7829,
+      "scam_precision": 0.8457,
+      "safe_notice_fpr": 0.0833,
+      "safe_notice_any_error_rate": 0.2431,
+      "normal_false_scam_rate": 0.1008,
+      "safe_notice_false_alarms": 12,
+      "safe_notice_support": 144,
+      "scam_missed": 38,
+      "scam_support": 175,
+      "per_class": {
+        "NORMAL": {
+          "precision": 0.5649,
+          "recall": 0.6744,
+          "f1": 0.6148,
+          "support": 129
+        },
+        "SAFE_NOTICE": {
+          "precision": 0.7032,
+          "recall": 0.7569,
+          "f1": 0.7291,
+          "support": 144
+        },
+        "PROMO_SPAM": {
+          "precision": 0.8105,
+          "recall": 0.6525,
+          "f1": 0.723,
+          "support": 118
+        },
+        "SCAM_RISK": {
+          "precision": 0.8457,
+          "recall": 0.7829,
+          "f1": 0.8131,
+          "support": 175
+        }
+      },
+      "confusion_matrix": {
+        "NORMAL": {
+          "NORMAL": 87,
+          "SAFE_NOTICE": 18,
+          "PROMO_SPAM": 11,
+          "SCAM_RISK": 13
+        },
+        "SAFE_NOTICE": {
+          "NORMAL": 22,
+          "SAFE_NOTICE": 109,
+          "PROMO_SPAM": 1,
+          "SCAM_RISK": 12
+        },
+        "PROMO_SPAM": {
+          "NORMAL": 36,
+          "SAFE_NOTICE": 5,
+          "PROMO_SPAM": 77,
+          "SCAM_RISK": 0
+        },
+        "SCAM_RISK": {
+          "NORMAL": 9,
+          "SAFE_NOTICE": 23,
+          "PROMO_SPAM": 6,
+          "SCAM_RISK": 137
+        }
+      }
+    },
+    "val_overall": {
+      "total": 148,
+      "accuracy": 0.8784,
+      "macro_f1": 0.8737,
+      "scam_f1": 0.925,
+      "scam_recall": 0.8605,
+      "scam_precision": 1.0,
+      "safe_notice_fpr": 0.0,
+      "safe_notice_any_error_rate": 0.0698,
+      "normal_false_scam_rate": 0.0,
+      "safe_notice_false_alarms": 0,
+      "safe_notice_support": 43,
+      "scam_missed": 6,
+      "scam_support": 43,
+      "per_class": {
+        "NORMAL": {
+          "precision": 0.7292,
+          "recall": 0.9459,
+          "f1": 0.8235,
+          "support": 37
+        },
+        "SAFE_NOTICE": {
+          "precision": 0.8889,
+          "recall": 0.9302,
+          "f1": 0.9091,
+          "support": 43
+        },
+        "PROMO_SPAM": {
+          "precision": 1.0,
+          "recall": 0.72,
+          "f1": 0.8372,
+          "support": 25
+        },
+        "SCAM_RISK": {
+          "precision": 1.0,
+          "recall": 0.8605,
+          "f1": 0.925,
+          "support": 43
+        }
+      },
+      "confusion_matrix": {
+        "NORMAL": {
+          "NORMAL": 35,
+          "SAFE_NOTICE": 2,
+          "PROMO_SPAM": 0,
+          "SCAM_RISK": 0
+        },
+        "SAFE_NOTICE": {
+          "NORMAL": 3,
+          "SAFE_NOTICE": 40,
+          "PROMO_SPAM": 0,
+          "SCAM_RISK": 0
+        },
+        "PROMO_SPAM": {
+          "NORMAL": 6,
+          "SAFE_NOTICE": 1,
+          "PROMO_SPAM": 18,
+          "SCAM_RISK": 0
+        },
+        "SCAM_RISK": {
+          "NORMAL": 4,
+          "SAFE_NOTICE": 2,
+          "PROMO_SPAM": 0,
+          "SCAM_RISK": 37
+        }
+      }
+    },
+    "val_by_script": {
+      "cyrillic": {
+        "total": 64,
+        "accuracy": 0.875,
+        "macro_f1": 0.8805,
+        "scam_f1": 0.9091,
+        "scam_recall": 0.8333,
+        "scam_precision": 1.0,
+        "safe_notice_fpr": 0.0,
+        "safe_notice_any_error_rate": 0.1111,
+        "normal_false_scam_rate": 0.0,
+        "safe_notice_false_alarms": 0,
+        "safe_notice_support": 18,
+        "scam_missed": 3,
+        "scam_support": 18,
+        "per_class": {
+          "NORMAL": {
+            "precision": 0.6818,
+            "recall": 0.9375,
+            "f1": 0.7895,
+            "support": 16
+          },
+          "SAFE_NOTICE": {
+            "precision": 0.9412,
+            "recall": 0.8889,
+            "f1": 0.9143,
+            "support": 18
+          },
+          "PROMO_SPAM": {
+            "precision": 1.0,
+            "recall": 0.8333,
+            "f1": 0.9091,
+            "support": 12
+          },
+          "SCAM_RISK": {
+            "precision": 1.0,
+            "recall": 0.8333,
+            "f1": 0.9091,
+            "support": 18
+          }
+        },
+        "confusion_matrix": {
+          "NORMAL": {
+            "NORMAL": 15,
+            "SAFE_NOTICE": 1,
+            "PROMO_SPAM": 0,
+            "SCAM_RISK": 0
+          },
+          "SAFE_NOTICE": {
+            "NORMAL": 2,
+            "SAFE_NOTICE": 16,
+            "PROMO_SPAM": 0,
+            "SCAM_RISK": 0
+          },
+          "PROMO_SPAM": {
+            "NORMAL": 2,
+            "SAFE_NOTICE": 0,
+            "PROMO_SPAM": 10,
+            "SCAM_RISK": 0
+          },
+          "SCAM_RISK": {
+            "NORMAL": 3,
+            "SAFE_NOTICE": 0,
+            "PROMO_SPAM": 0,
+            "SCAM_RISK": 15
+          }
+        }
+      },
+      "latin": {
+        "total": 52,
+        "accuracy": 0.8846,
+        "macro_f1": 0.8353,
+        "scam_f1": 0.9333,
+        "scam_recall": 0.875,
+        "scam_precision": 1.0,
+        "safe_notice_fpr": 0.0,
+        "safe_notice_any_error_rate": 0.0,
+        "normal_false_scam_rate": 0.0,
+        "safe_notice_false_alarms": 0,
+        "safe_notice_support": 16,
+        "scam_missed": 2,
+        "scam_support": 16,
+        "per_class": {
+          "NORMAL": {
+            "precision": 0.7647,
+            "recall": 1.0,
+            "f1": 0.8667,
+            "support": 13
+          },
+          "SAFE_NOTICE": {
+            "precision": 0.8889,
+            "recall": 1.0,
+            "f1": 0.9412,
+            "support": 16
+          },
+          "PROMO_SPAM": {
+            "precision": 1.0,
+            "recall": 0.4286,
+            "f1": 0.6,
+            "support": 7
+          },
+          "SCAM_RISK": {
+            "precision": 1.0,
+            "recall": 0.875,
+            "f1": 0.9333,
+            "support": 16
+          }
+        },
+        "confusion_matrix": {
+          "NORMAL": {
+            "NORMAL": 13,
+            "SAFE_NOTICE": 0,
+            "PROMO_SPAM": 0,
+            "SCAM_RISK": 0
+          },
+          "SAFE_NOTICE": {
+            "NORMAL": 0,
+            "SAFE_NOTICE": 16,
+            "PROMO_SPAM": 0,
+            "SCAM_RISK": 0
+          },
+          "PROMO_SPAM": {
+            "NORMAL": 4,
+            "SAFE_NOTICE": 0,
+            "PROMO_SPAM": 3,
+            "SCAM_RISK": 0
+          },
+          "SCAM_RISK": {
+            "NORMAL": 0,
+            "SAFE_NOTICE": 2,
+            "PROMO_SPAM": 0,
+            "SCAM_RISK": 14
+          }
+        }
+      },
+      "mixed": {
+        "total": 32,
+        "accuracy": 0.875,
+        "macro_f1": 0.879,
+        "scam_f1": 0.9412,
+        "scam_recall": 0.8889,
+        "scam_precision": 1.0,
+        "safe_notice_fpr": 0.0,
+        "safe_notice_any_error_rate": 0.1111,
+        "normal_false_scam_rate": 0.0,
+        "safe_notice_false_alarms": 0,
+        "safe_notice_support": 9,
+        "scam_missed": 1,
+        "scam_support": 9,
+        "per_class": {
+          "NORMAL": {
+            "precision": 0.7778,
+            "recall": 0.875,
+            "f1": 0.8235,
+            "support": 8
+          },
+          "SAFE_NOTICE": {
+            "precision": 0.8,
+            "recall": 0.8889,
+            "f1": 0.8421,
+            "support": 9
+          },
+          "PROMO_SPAM": {
+            "precision": 1.0,
+            "recall": 0.8333,
+            "f1": 0.9091,
+            "support": 6
+          },
+          "SCAM_RISK": {
+            "precision": 1.0,
+            "recall": 0.8889,
+            "f1": 0.9412,
+            "support": 9
+          }
+        },
+        "confusion_matrix": {
+          "NORMAL": {
+            "NORMAL": 7,
+            "SAFE_NOTICE": 1,
+            "PROMO_SPAM": 0,
+            "SCAM_RISK": 0
+          },
+          "SAFE_NOTICE": {
+            "NORMAL": 1,
+            "SAFE_NOTICE": 8,
+            "PROMO_SPAM": 0,
+            "SCAM_RISK": 0
+          },
+          "PROMO_SPAM": {
+            "NORMAL": 0,
+            "SAFE_NOTICE": 1,
+            "PROMO_SPAM": 5,
+            "SCAM_RISK": 0
+          },
+          "SCAM_RISK": {
+            "NORMAL": 1,
+            "SAFE_NOTICE": 0,
+            "PROMO_SPAM": 0,
+            "SCAM_RISK": 8
+          }
+        }
+      }
+    }
+  }
+}
