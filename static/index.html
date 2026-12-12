@@ -16,7 +16,7 @@
       } catch (_) {}
     })();
   </script>
-  <link rel="stylesheet" href="/static/styles.css?v=8" />
+  <link rel="stylesheet" href="/static/styles.css?v=9" />
 </head>
 <body>
   <!-- TOP HEADER BAR -->
@@ -72,8 +72,9 @@
         <div id="sample-subbar" class="subbar-content">
           <div class="sample-controls-row">
             <select id="sample-select" class="sample-select" aria-label="16 жишээ сорилоос сонгох">
+              <option value="__custom__" hidden>✎ Гараар оруулсан SMS</option>
               <optgroup label="Залилан ба Халдлага (6)">
-                <option value="mismatch_payment">1. МУИС данс зөрсөн төлбөрийн хүсэлт</option>
+                <option value="mismatch_payment" selected>1. МУИС данс зөрсөн төлбөрийн хүсэлт</option>
                 <option value="unverified_promo">2. Баталгаажаагүй 70% хямдралын холбоос</option>
                 <option value="latin_bank_phishing">3. Латин галиг · Банкны урьдчилгаа шимтгэлийн урхи</option>
                 <option value="homoglyph_muis">4. Зүсээ хувиргасан үсэг (MU1S / 5ООО)</option>
@@ -479,6 +480,6 @@
     </div>
   </div>
 
-  <script src="/static/app.js?v=7"></script>
+  <script src="/static/app.js?v=8"></script>
 </body>
 </html>

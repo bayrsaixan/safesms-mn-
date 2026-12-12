@@ -17,10 +17,10 @@
   }
 
   const BAR_COLORS = {
-    SCAM_RISK: "#e11d2e",
-    SAFE_NOTICE: "#047857",
-    PROMO_SPAM: "#d97706",
-    NORMAL: "#1d4ed8",
+    SCAM_RISK: "var(--accent)",
+    SAFE_NOTICE: "var(--safe)",
+    PROMO_SPAM: "var(--warn)",
+    NORMAL: "var(--blue)",
   };
 
   const SHORT_CLASS_LABEL = {
@@ -96,11 +96,14 @@
 
     if (state.mode === "sample") {
       badge.className = "conn-badge conn-sample";
-      textEl.textContent = state.llmConfigured
-        ? `Жишээ сорил · ${state.llmProvider}`
+      textEl.textContent = state.llmConfigured ? "Жишээ · Gemini AI" : "Жишээ · Офлайн";
+      badge.title = state.llmConfigured
+        ? "Жишээ сорил · " + state.llmProvider
         : "Жишээ сорил · Офлайн бэлэн";
       return;
     }
+
+    badge.title = "";
 
     if (state.sseError && !state.sseConnected) {
       badge.className = "conn-badge conn-err";
@@ -198,7 +201,7 @@
         waitDesc.textContent =
           "Гар утаснаас Verify.MN тусгай дугаар руу угтвартай SMS илгээгдэж сервер баталгаажуулахад энд автоматаар гарна.";
       } else {
-        waitTitle.textContent = "Дээрх 3 жишээ сорилоос сонгоно уу";
+        waitTitle.textContent = "Дээрх 16 жишээ сорилоос сонгох эсвэл SMS бичнэ үү";
         waitDesc.textContent = "Жишээ горимд данс зөрүү, баталгаажаагүй линк, эсвэл энгийн санамжийг интернетгүй ч шалгаж болно.";
       }
       return;
@@ -643,6 +646,8 @@
     if (state.mode !== "sample") {
       switchMode("sample");
     }
+    const selEl = document.getElementById("sample-select");
+    if (selEl) selEl.value = "__custom__";
     const btn = document.getElementById("btn-run-custom-sms");
     const origText = btn ? btn.textContent : "Шалгах";
     if (btn) {
@@ -934,7 +939,11 @@
 
   const sampleSelect = document.getElementById("sample-select");
   if (sampleSelect) {
-    sampleSelect.addEventListener("change", (e) => runSampleTrial(e.target.value));
+    sampleSelect.addEventListener("change", (e) => {
+      const val = e.target.value;
+      if (!val || val === "__custom__") return;
+      runSampleTrial(val);
+    });
   }
 
   const customSmsForm = document.getElementById("custom-sms-form");

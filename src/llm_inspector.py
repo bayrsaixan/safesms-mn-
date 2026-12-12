@@ -513,6 +513,15 @@ class Tier2LLMInspector:
             return "caution", headline, explanation, nokia[:105]
 
         if tier2.intent == "promo_offer" or (ml_label == "PROMO_SPAM" and tier2.intent != "normal_p2p"):
+            has_risky_channel = bool(ext.urls or ext.accounts or ext.ibans or ext.otps)
+            if not has_risky_channel and ui_code == "NOTHING_TO_COMPARE":
+                headline = "Энгийн зар сурталчилгаа (PROMO_SPAM)"
+                explanation = (
+                    "Холбоос, данс болон нууц код шаардаагүй энгийн арилжааны хямдралын зар тул "
+                    "операторын статистикт бүртгэгдэж иргэнд нэмэлт анхааруулга илгээгээгүй."
+                )
+                nokia = "ЗАР: Линк/дансгүй энгийн сурталчилгаа."
+                return "safe", headline, explanation, nokia[:105]
             headline = "Зар сурталчилгаа · Холбоос нягтлах"
             explanation = (
                 "Хямдрал, сурталчилгааны агуулгатай зурвас боловч баталгаажуулах бүртгэлээр шалгагдаагүй. "
@@ -586,17 +595,30 @@ class Tier2LLMInspector:
             and level == "safe"
             and not has_inj
         )
+        is_clean_promo = (
+            ui_code == "NOTHING_TO_COMPARE"
+            and ml_label == "PROMO_SPAM"
+            and offline_tier2.intent == "promo_offer"
+            and level == "safe"
+            and not routing_to_tier2
+            and not has_inj
+            and not ext.urls
+            and not ext.accounts
+            and not ext.ibans
+            and not ext.otps
+        )
         should_skip = (
-            (is_clean_unmatched or is_clean_matched)
+            (is_clean_unmatched or is_clean_matched or is_clean_promo)
             and not simulate_error
             and not simulate_delay_ms
         )
         if should_skip:
-            skip_expl = (
-                "Энэ сорилд LLM алгассан"
-                if is_clean_unmatched
-                else "Бүртгэлээр баталгаажсан албан зурвас — LLM алгассан"
-            )
+            if is_clean_unmatched:
+                skip_expl = "Энэ сорилд LLM алгассан"
+            elif is_clean_matched:
+                skip_expl = "Бүртгэлээр баталгаажсан албан зурвас — LLM алгассан"
+            else:
+                skip_expl = "Линк, дансгүй энгийн зар сурталчилгаа (SHADOW_LOG) — LLM алгассан"
             return {
                 "status": "skipped",
                 "called": False,
