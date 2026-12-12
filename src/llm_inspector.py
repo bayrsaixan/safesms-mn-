@@ -175,7 +175,7 @@ def is_live_llm_configured() -> Tuple[bool, str]:
     _sync_dotenv()
     gem_key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
     if gem_key:
-        model = os.environ.get("SAFESMS_GEMINI_MODEL", "gemini-2.5-flash")
+        model = os.environ.get("SAFESMS_GEMINI_MODEL", "gemini-3.5-flash-lite")
         return True, f"Gemini ({model})"
     api_url = os.environ.get("SAFESMS_LLM_API_URL") or os.environ.get("OLLAMA_URL")
     if api_url:
@@ -239,7 +239,7 @@ class Tier2LLMInspector:
                 headers["Authorization"] = f"Bearer {api_key}"
             req = urllib.request.Request(api_url, data=payload, headers=headers, method="POST")
             try:
-                with urllib.request.urlopen(req, timeout=4.5) as resp:
+                with urllib.request.urlopen(req, timeout=8.0) as resp:
                     data = json.loads(resp.read().decode("utf-8"))
                 content = data["choices"][0]["message"]["content"]
                 parsed = json.loads(content)
@@ -250,7 +250,7 @@ class Tier2LLMInspector:
 
         gem_key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
         if gem_key:
-            model = os.environ.get("SAFESMS_GEMINI_MODEL", "gemini-2.5-flash")
+            model = os.environ.get("SAFESMS_GEMINI_MODEL", "gemini-3.5-flash-lite")
             gem_url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={gem_key}"
             payload = json.dumps({
                 "systemInstruction": {"parts": [{"text": sys_prompt}]},
@@ -267,7 +267,7 @@ class Tier2LLMInspector:
                 method="POST",
             )
             try:
-                with urllib.request.urlopen(req, timeout=4.5) as resp:
+                with urllib.request.urlopen(req, timeout=8.0) as resp:
                     data = json.loads(resp.read().decode("utf-8"))
                 text_out = data["candidates"][0]["content"]["parts"][0]["text"]
                 parsed = json.loads(text_out)
