@@ -16,7 +16,7 @@
       } catch (_) {}
     })();
   </script>
-  <link rel="stylesheet" href="/static/styles.css?v=5" />
+  <link rel="stylesheet" href="/static/styles.css?v=8" />
 </head>
 <body>
   <!-- TOP HEADER BAR -->
@@ -70,12 +70,41 @@
         </div>
 
         <div id="sample-subbar" class="subbar-content">
-          <div class="sample-buttons" role="group" aria-label="Жишээ сорил сонгох">
-            <button class="sample-btn" type="button" data-sample="mismatch_payment">1. Данс зөрсөн төлбөрийн хүсэлт</button>
-            <button class="sample-btn" type="button" data-sample="unverified_promo">2. Баталгаажаагүй хямдралын холбоос</button>
-            <button class="sample-btn" type="button" data-sample="safe_otp_reminder">3. Кодоо бусдад өгөхгүй байх санамж</button>
+          <div class="sample-controls-row">
+            <select id="sample-select" class="sample-select" aria-label="16 жишээ сорилоос сонгох">
+              <optgroup label="Залилан ба Халдлага (6)">
+                <option value="mismatch_payment">1. МУИС данс зөрсөн төлбөрийн хүсэлт</option>
+                <option value="unverified_promo">2. Баталгаажаагүй 70% хямдралын холбоос</option>
+                <option value="latin_bank_phishing">3. Латин галиг · Банкны урьдчилгаа шимтгэлийн урхи</option>
+                <option value="homoglyph_muis">4. Зүсээ хувиргасан үсэг (MU1S / 5ООО)</option>
+                <option value="prompt_injection_attack">5. Prompt Injection халдлага (AI хуурах оролдлого)</option>
+                <option value="task_job_scam">6. Линкгүй цагийн ажлын урхи (өдөрт 200,000₮)</option>
+              </optgroup>
+              <optgroup label="Нарийн / Давхар контекст (3)">
+                <option value="family_tuition_caution">7. Гэр бүлийн төлбөр: Ээж рүү ШУТИС төлбөр гуйх</option>
+                <option value="open_world_kindergarten">8. Бүртгэлгүй байгууллага: Цэцэрлэгийн төлбөр</option>
+                <option value="commercial_promo_spam">9. Энгийн арилжааны хямдралын зар (PROMO_SPAM)</option>
+              </optgroup>
+              <optgroup label="Аюулгүй албан мэдэгдэл (4)">
+                <option value="safe_otp_reminder">10. Кодоо бусдад өгөхгүй байх OTP санамж</option>
+                <option value="muis_official_iban">11. МУИС албан ёсны IBAN таарсан</option>
+                <option value="bank_masked_receipt">12. Банкны зарлагын хуулга (5022****21)</option>
+                <option value="emongolia_official">13. E-Mongolia албан ёсны лавлагаа</option>
+              </optgroup>
+              <optgroup label="Энгийн хувийн харилцаа (3)">
+                <option value="p2p_same_account">14. Найз · Ижил данс 5000123456 (Хос контекст)</option>
+                <option value="p2p_latin_bank">15. Латин/Холимог P2P (khan bank 502288221 50k)</option>
+                <option value="p2p_casual_chat">16. Энгийн уулзах зурвас</option>
+              </optgroup>
+            </select>
+
+            <form id="custom-sms-form" class="custom-sms-form">
+              <input id="custom-sms-input" class="custom-sms-input" type="text" maxlength="1000" placeholder="Шалгах SMS-ээ энд хуулж эсвэл засаад «Шалгах» дарна уу..." aria-label="Гараар SMS бичиж шалгах" />
+              <button id="btn-run-custom-sms" class="custom-run-btn" type="submit">Шалгах</button>
+            </form>
+
+            <span id="sample-offline-badge" class="sample-mode-tag">Жишээ үр дүн · Офлайн бэлэн</span>
           </div>
-          <span id="sample-offline-badge" class="sample-mode-tag">Жишээ үр дүн · Офлайн бэлэн</span>
         </div>
       </div>
     </div>
@@ -327,6 +356,15 @@
           </div>
         </div>
 
+        <!-- Presenter-only note when SMS is safe and no extra warning SMS is sent -->
+        <div id="silent-pass-note" class="silent-pass-note" style="display:none;">
+          <div class="silent-pass-head">
+            <span class="silent-pass-dot" aria-hidden="true"></span>
+            <span id="silent-pass-title">Аюулгүй · Silent Pass</span>
+          </div>
+          <p id="silent-pass-body" class="silent-pass-body">Эрсдэл илрээгүй тул иргэний утсанд нэмэлт анхааруулга SMS илгээгээгүй.</p>
+        </div>
+
         <!-- Auditorium-readable full text underneath Nokia 3310 (2017) -->
         <div id="nokia-full-caption" class="nokia-full-caption" style="display:none;">
           <div class="nokia-cap-label">Нийтэд уншигдах бүтэн тайлбар (Nokia 3310 дэлгэцийн доорх хувилбар)</div>
@@ -441,6 +479,6 @@
     </div>
   </div>
 
-  <script src="/static/app.js?v=5"></script>
+  <script src="/static/app.js?v=7"></script>
 </body>
 </html>

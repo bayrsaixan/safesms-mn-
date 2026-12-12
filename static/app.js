@@ -56,6 +56,7 @@
     liveSession: null,
     sampleSession: null,
     sampleBundles: {},
+    sampleCatalog: {},
     selectedSampleId: null,
     sampleRunToken: 0,
     historyById: {},
@@ -420,6 +421,9 @@
     const iosContact = document.getElementById("ios-contact-name");
     const iosContent = document.getElementById("ios-screen-content");
     const nokiaContent = document.getElementById("nokia-screen-content");
+    const silentNote = document.getElementById("silent-pass-note");
+    const silentTitle = document.getElementById("silent-pass-title");
+    const silentBody = document.getElementById("silent-pass-body");
     const nokiaCaptionBox = document.getElementById("nokia-full-caption");
     const nokiaCapHead = document.getElementById("nokia-cap-headline");
     const nokiaCapBody = document.getElementById("nokia-cap-body");
@@ -429,6 +433,7 @@
       if (iosContact) iosContact.textContent = "Зурвас";
       iosContent.innerHTML = `<div class="phone-idle-hint">Шалгалт дуусахад иргэнд очих анхааруулга энд харагдана</div>`;
       nokiaContent.innerHTML = `<div class="nokia-idle-hint">Шинэ SMS хүлээж байна</div>`;
+      if (silentNote) silentNote.style.display = "none";
       nokiaCaptionBox.style.display = "none";
       return;
     }
@@ -452,34 +457,62 @@
         <div class="nokia-sms-snippet"><strong>${esc(session.senderDisplay)}:</strong> ${esc(session.redactedText)}</div>
         <div class="nokia-idle-hint">Шалгаж байна...</div>
       `;
+      if (silentNote) silentNote.style.display = "none";
       nokiaCaptionBox.style.display = "none";
       return;
     }
 
     sampleBadge.style.display = citizen.isSampleResult ? "inline-flex" : "none";
+    const isSilentPass = citizen.level === "safe";
 
-    // iPhone 17 Pro Max screen
-    iosContent.innerHTML = `
-      <div class="ios-chat-timestamp">Зурвас · SMS · Өнөөдөр ${esc(hhmm)}</div>
-      <div class="ios-sms-bubble">${formatRedactedHtml(session.redactedText)}</div>
-      <div class="ios-alert-card ios-alert-${esc(citizen.level)}">
-        <div class="ios-alert-title">${esc(citizen.headlineMn)}</div>
-        <div>${esc(citizen.explanationMn)}</div>
-      </div>
-    `;
+    // iPhone 17 Pro Max screen (safe messages pass silently with no in-screen green box)
+    iosContent.innerHTML = isSilentPass
+      ? `
+        <div class="ios-chat-timestamp">Зурвас · SMS · Өнөөдөр ${esc(hhmm)}</div>
+        <div class="ios-sms-bubble">${formatRedactedHtml(session.redactedText)}</div>
+      `
+      : `
+        <div class="ios-chat-timestamp">Зурвас · SMS · Өнөөдөр ${esc(hhmm)}</div>
+        <div class="ios-sms-bubble">${formatRedactedHtml(session.redactedText)}</div>
+        <div class="ios-alert-card ios-alert-${esc(citizen.level)}">
+          <div class="ios-alert-title">${esc(citizen.headlineMn)}</div>
+          <div>${esc(citizen.explanationMn)}</div>
+        </div>
+      `;
 
     // Nokia 3310 (2017) 2.4" LCD compact screen
-    nokiaContent.innerHTML = `
-      <div class="nokia-banner nokia-banner-${esc(citizen.level)}">
-        ${esc(citizen.nokiaShortMn)}
-      </div>
-      <div class="nokia-sms-snippet">
-        <strong>${esc(session.senderDisplay)}:</strong> ${esc(session.redactedText)}
-      </div>
-    `;
+    nokiaContent.innerHTML = isSilentPass
+      ? `
+        <div class="nokia-sms-snippet">
+          <strong>${esc(session.senderDisplay)}:</strong> ${esc(session.redactedText)}
+        </div>
+      `
+      : `
+        <div class="nokia-banner nokia-banner-${esc(citizen.level)}">
+          ${esc(citizen.nokiaShortMn)}
+        </div>
+        <div class="nokia-sms-snippet">
+          <strong>${esc(session.senderDisplay)}:</strong> ${esc(session.redactedText)}
+        </div>
+      `;
 
-    // Auditorium-readable full caption strictly visible when Nokia 3310 (2017) is active
-    if (state.device === "nokia") {
+    // Presenter-only note underneath phone on safe Silent Pass
+    if (silentNote) {
+      if (isSilentPass) {
+        silentNote.style.display = "block";
+        if (silentTitle) silentTitle.textContent = "✓ Аюулгүй · Silent Pass";
+        if (silentBody) {
+          silentBody.textContent = citizen.headlineMn
+            ? `${citizen.headlineMn} — эрсдэл илрээгүй тул иргэний утсанд нэмэлт анхааруулга SMS илгээгээгүй.`
+            : "Эрсдэл илрээгүй тул иргэний утсанд нэмэлт анхааруулга SMS илгээгээгүй.";
+        }
+      } else {
+        silentNote.style.display = "none";
+      }
+    }
+
+    // Auditorium-readable full caption strictly visible when Nokia 3310 (2017) is active and warning is shown
+    if (state.device === "nokia" && !isSilentPass) {
       nokiaCaptionBox.style.display = "block";
       nokiaCapHead.textContent = citizen.headlineMn;
       nokiaCapBody.textContent = citizen.explanationMn;
@@ -538,6 +571,11 @@
       const res = await fetch("/api/samples");
       if (!res.ok) return;
       const data = await res.json();
+      (data.catalog || []).forEach((item) => {
+        if (item && item.id) {
+          state.sampleCatalog[item.id] = item;
+        }
+      });
       (data.offline_bundle || []).forEach((item) => {
         if (item.sample && item.sample.id) {
           state.sampleBundles[item.sample.id] = item;
@@ -548,11 +586,36 @@
     }
   }
 
+  async function playSampleStages(payload, token, prevKey) {
+    if (!payload || !Array.isArray(payload.stages) || token !== state.sampleRunToken) {
+      return;
+    }
+    const stages = payload.stages;
+    if (state.sampleSession && (!prevKey || state.sampleSession.sampleId !== prevKey || prevKey === "custom")) {
+      state.sampleHistory = pushToHistory(state.sampleHistory, state.sampleSession, prevKey !== "custom");
+    }
+    for (let i = 0; i < stages.length; i++) {
+      if (token !== state.sampleRunToken || state.mode !== "sample") return;
+      state.sampleSession = stages[i];
+      renderAll();
+      if (i < stages.length - 1) {
+        await new Promise((r) => setTimeout(r, 240));
+      }
+    }
+  }
+
   async function runSampleTrial(sampleId) {
     state.selectedSampleId = sampleId;
-    document.querySelectorAll(".sample-btn").forEach((b) => {
-      b.classList.toggle("active", b.getAttribute("data-sample") === sampleId);
-    });
+    const selEl = document.getElementById("sample-select");
+    if (selEl && selEl.value !== sampleId) {
+      selEl.value = sampleId;
+    }
+
+    const inputEl = document.getElementById("custom-sms-input");
+    const catItem = state.sampleCatalog[sampleId];
+    if (inputEl && catItem && catItem.display_text) {
+      inputEl.value = catItem.display_text;
+    }
 
     const token = ++state.sampleRunToken;
     let payload = null;
@@ -568,20 +631,41 @@
     if (!payload) {
       payload = state.sampleBundles[sampleId] || null;
     }
-    if (!payload || !Array.isArray(payload.stages) || token !== state.sampleRunToken) {
-      return;
+    if (inputEl && !inputEl.value && payload && payload.stages && payload.stages.length) {
+      inputEl.value = payload.stages[0].redactedText || "";
+    }
+    await playSampleStages(payload, token, sampleId);
+  }
+
+  async function runCustomSms(rawText) {
+    const text = (rawText || "").trim();
+    if (!text) return;
+    if (state.mode !== "sample") {
+      switchMode("sample");
+    }
+    const btn = document.getElementById("btn-run-custom-sms");
+    const origText = btn ? btn.textContent : "Шалгах";
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "Шалгаж байна...";
     }
 
-    const stages = payload.stages;
-    if (state.sampleSession && state.sampleSession.sampleId !== sampleId) {
-      state.sampleHistory = pushToHistory(state.sampleHistory, state.sampleSession, true);
-    }
-    for (let i = 0; i < stages.length; i++) {
-      if (token !== state.sampleRunToken || state.mode !== "sample") return;
-      state.sampleSession = stages[i];
-      renderAll();
-      if (i < stages.length - 1) {
-        await new Promise((r) => setTimeout(r, 240));
+    const token = ++state.sampleRunToken;
+    try {
+      const res = await fetch("/api/samples/custom/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text }),
+      });
+      if (!res.ok) return;
+      const payload = await res.json();
+      await playSampleStages(payload, token, "custom");
+    } catch (err) {
+      console.error(err);
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = origText;
       }
     }
   }
@@ -848,9 +932,21 @@
   document.getElementById("mode-live-btn").addEventListener("click", () => switchMode("live"));
   document.getElementById("mode-sample-btn").addEventListener("click", () => switchMode("sample"));
 
-  document.querySelectorAll(".sample-btn").forEach((btn) => {
-    btn.addEventListener("click", () => runSampleTrial(btn.getAttribute("data-sample")));
-  });
+  const sampleSelect = document.getElementById("sample-select");
+  if (sampleSelect) {
+    sampleSelect.addEventListener("change", (e) => runSampleTrial(e.target.value));
+  }
+
+  const customSmsForm = document.getElementById("custom-sms-form");
+  if (customSmsForm) {
+    customSmsForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const inputEl = document.getElementById("custom-sms-input");
+      if (inputEl && inputEl.value.trim()) {
+        runCustomSms(inputEl.value.trim());
+      }
+    });
+  }
 
   document.getElementById("btn-device-iphone").addEventListener("click", () => switchDevice("iphone"));
   document.getElementById("btn-device-nokia").addEventListener("click", () => switchDevice("nokia"));

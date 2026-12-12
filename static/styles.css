@@ -442,33 +442,93 @@ body {
   color: var(--ink-muted);
 }
 
-.sample-buttons {
+.sample-controls-row {
   display: flex;
-  gap: 8px;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
   flex-wrap: wrap;
 }
 
-.sample-btn {
+.sample-select {
+  flex: 0 1 350px;
+  min-width: 220px;
+  max-width: 100%;
+  height: 36px;
+  padding: 6px 10px;
+  border-radius: 8px;
   border: 1px solid var(--border-strong);
+  background: var(--card-strong);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.sample-select:focus,
+.custom-sms-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.sample-select option,
+.sample-select optgroup {
   background: var(--surface);
   color: var(--ink);
-  padding: 7px 14px;
+}
+
+.custom-sms-form {
+  flex: 1 1 380px;
+  min-width: 240px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.custom-sms-input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 6px 11px;
   border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--card-strong);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 13px;
+}
+
+.custom-sms-input::placeholder {
+  color: var(--ink-soft);
+}
+
+.custom-run-btn {
+  height: 36px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #ffffff;
   font-family: inherit;
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
-  transition: border-color 0.15s, background 0.15s, color 0.15s;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 0.15s, opacity 0.15s;
 }
 
-.sample-btn:hover {
-  border-color: var(--accent);
+.custom-run-btn:hover {
+  background: var(--accent-strong);
 }
 
-.sample-btn.active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #ffffff;
+.custom-run-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
 }
 
 .sample-mode-tag {
@@ -479,6 +539,8 @@ body {
   background: var(--warn-bg);
   border: 1px solid var(--warn-border);
   color: var(--warn);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 /* ===========================
@@ -595,18 +657,19 @@ body {
 =========================== */
 .three-col-grid {
   display: grid;
-  grid-template-columns: 1fr 1.28fr 0.96fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.28fr) minmax(0, 0.96fr);
   gap: 18px;
   align-items: stretch;
 }
 
 @media (max-width: 1180px) {
   .three-col-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
 .panel {
+  min-width: 0;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -1620,6 +1683,41 @@ body {
   display: -webkit-box;
   -webkit-line-clamp: 4;
   -webkit-box-orient: vertical;
+}
+
+/* Presenter-only note under phone when safe SMS passes silently */
+.silent-pass-note {
+  margin-top: 10px;
+  padding: 10px 13px;
+  border-radius: 12px;
+  border: 1px solid var(--safe-border);
+  background: var(--safe-bg);
+}
+
+.silent-pass-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--safe);
+  margin-bottom: 3px;
+}
+
+.silent-pass-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--safe);
+  flex-shrink: 0;
+}
+
+.silent-pass-body {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--ink-muted);
 }
 
 /* Auditorium caption under Nokia 3310 (2017) */

@@ -572,22 +572,37 @@ class Tier2LLMInspector:
         )
 
         ui_code = reg_display.get("ui_code", "NOTHING_TO_COMPARE")
-        should_skip = (
+        is_clean_unmatched = (
             ui_code == "NOTHING_TO_COMPARE"
             and ml_label in ("SAFE_NOTICE", "NORMAL")
             and not routing_to_tier2
-            and not ext.has_prompt_injection_pattern
+            and not has_inj
             and not ext.urls
+        )
+        is_clean_matched = (
+            ui_code == "MATCHED"
+            and reg_verdict.status == "MATCHED"
+            and offline_tier2.intent == "safe_notice"
+            and level == "safe"
+            and not has_inj
+        )
+        should_skip = (
+            (is_clean_unmatched or is_clean_matched)
             and not simulate_error
             and not simulate_delay_ms
         )
         if should_skip:
+            skip_expl = (
+                "Энэ сорилд LLM алгассан"
+                if is_clean_unmatched
+                else "Бүртгэлээр баталгаажсан албан зурвас — LLM алгассан"
+            )
             return {
                 "status": "skipped",
                 "called": False,
                 "source": "skipped",
                 "source_label": "Алгассан",
-                "explanation_mn": "Энэ сорилд LLM алгассан",
+                "explanation_mn": skip_expl,
                 "citizen_explanation_mn": fallback_expl,
                 "nokia_short_mn": nokia_short,
                 "citizen_headline_mn": headline,
