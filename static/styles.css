@@ -171,11 +171,27 @@ html.theme-switching *::after {
 
 /* WCAG 2.2 Focus Visible Indicator across all interactive controls */
 button:focus-visible,
-select:focus-visible,
-input:focus-visible,
 [tabindex]:focus-visible {
-  outline: 2.5px solid var(--teal-bright);
+  outline: 1.5px solid var(--teal-bright);
   outline-offset: 2px;
+}
+
+select:focus-visible,
+input:focus-visible {
+  outline: none;
+  border-color: var(--teal-bright);
+  box-shadow: 0 0 0 1px rgba(45, 212, 191, 0.32);
+}
+
+:root:not([data-theme="dark"]) button:focus-visible,
+:root:not([data-theme="dark"]) [tabindex]:focus-visible {
+  outline-color: var(--teal);
+}
+
+:root:not([data-theme="dark"]) select:focus-visible,
+:root:not([data-theme="dark"]) input:focus-visible {
+  border-color: var(--teal);
+  box-shadow: 0 0 0 1px rgba(15, 118, 110, 0.28);
 }
 
 html {
@@ -553,8 +569,15 @@ body {
 
 .sample-select:focus,
 .custom-sms-input:focus {
+  outline: none;
   border-color: var(--teal-bright);
-  box-shadow: 0 0 0 2px var(--teal-soft);
+  box-shadow: 0 0 0 1px rgba(45, 212, 191, 0.32);
+}
+
+:root:not([data-theme="dark"]) .sample-select:focus,
+:root:not([data-theme="dark"]) .custom-sms-input:focus {
+  border-color: var(--teal);
+  box-shadow: 0 0 0 1px rgba(15, 118, 110, 0.28);
 }
 
 .btn-icon-replay {
