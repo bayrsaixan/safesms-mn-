@@ -594,10 +594,14 @@ body {
   flex-shrink: 0;
   transition: color 0.15s, border-color 0.15s, background 0.15s;
 }
-.btn-icon-replay:hover {
+.btn-icon-replay:hover:not(:disabled) {
   color: var(--ink);
   border-color: var(--teal-border);
   background: var(--surface-alt);
+}
+.btn-icon-replay:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .sample-select option,

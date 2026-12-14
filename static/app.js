@@ -838,6 +838,10 @@
     renderLeftColumn(session);
     renderCenterColumn(session);
     renderPhonePreview(session);
+    const replayBtnEl = document.getElementById("btn-replay-sample");
+    if (replayBtnEl) {
+      replayBtnEl.disabled = !state.sampleSession;
+    }
     scheduleTraceUpdate(true);
   }
 
@@ -856,11 +860,6 @@
     document.getElementById("sample-subbar").classList.toggle("active", newMode === "sample");
 
     renderAll();
-
-    // Жишээ горим руу анх шилжихэд 1-р жишээг автоматаар эсвэл хүлээж байж ажиллуулна
-    if (newMode === "sample" && !state.sampleSession) {
-      runSampleTrial("mismatch_payment");
-    }
   }
 
   function switchDevice(dev) {
