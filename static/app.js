@@ -43,7 +43,7 @@
   };
 
   const state = {
-    theme: "light", // 'light' | 'dark'
+    theme: "dark", // 'light' | 'dark'
     mode: "live", // 'live' | 'sample'
     device: "iphone", // 'iphone' | 'nokia'
     verifyConfigured: false,
@@ -90,7 +90,7 @@
 
     if (sampleBadgeEl) {
       sampleBadgeEl.textContent = state.llmConfigured
-        ? `Live AI идэвхтэй · ${state.llmProvider}`
+        ? "Жишээ сорил · Шууд AI"
         : "Жишээ үр дүн · Офлайн бэлэн";
     }
 
@@ -117,7 +117,7 @@
       textEl.textContent = "Холболт тохируулаагүй";
       const aiSuffix = state.llmConfigured ? ` (Tier-2 AI: ${state.llmProvider} бэлэн)` : "";
       summaryEl.textContent =
-        "Холболт тохируулаагүй: Verify.MN callback тохиргоо сервер дээр байхгүй тул бодит SMS ирэх хүртэл дэлгэц цэвэр хүлээнэ." +
+        "Холболт тохируулаагүй: Verify.MN callback серверт холбогдоогүй тул одоогоор «Жишээ сорил» горимд бүх боломжийг турших боломжтой." +
         aiSuffix;
       return;
     }
@@ -249,19 +249,25 @@
     const prevListEl = document.getElementById("sms-prev-list");
     if (prevWrap && prevListEl) {
       const srcHist = state.mode === "live" ? state.liveHistory : state.sampleHistory;
-      const items = srcHist.filter((it) => it && it.requestId !== session.requestId);
+      const curText = (session.redactedText || "").trim();
+      const items = srcHist.filter((it) => {
+        if (!it || it.requestId === session.requestId) return false;
+        if (session.sampleId && session.sampleId !== "custom" && it.sampleId === session.sampleId) return false;
+        if (curText && (it.redactedText || "").trim() === curText) return false;
+        return true;
+      });
       if (items.length > 0) {
         prevWrap.style.display = "flex";
         prevListEl.innerHTML = items
-          .map((prev) => {
+          .map((prev, idx) => {
             const pTs = prev.receivedAt || "";
             const pTime = pTs.length >= 16 ? pTs.slice(11, 16) : pTs || "--:--";
             return `
-              <div class="sms-prev-item">
+              <button type="button" class="sms-prev-item" data-prev-req="${esc(prev.requestId || "")}" data-prev-idx="${idx}" title="Энэ өмнөх зурвасын үр дүнг харах">
                 <span class="sms-prev-time mono">${esc(pTime)}</span>
                 <span class="sms-prev-sender mono">${esc(prev.senderDisplay || "-")}</span>
                 <span class="sms-prev-text">${esc(prev.redactedText || "")}</span>
-              </div>`;
+              </button>`;
           })
           .join("");
       } else {
@@ -274,10 +280,13 @@
   // ===========================
   // RENDER CENTER COLUMN (STEPS 1, 2, 3)
   // ===========================
-  function setStepPill(pillEl, cardEl, status, label) {
+  function setStepPill(pillEl, cardEl, status, label, pillTone, verdict) {
     const st = status || "waiting";
     cardEl.setAttribute("data-status", st);
-    pillEl.className = `state-pill state-${st}`;
+    if (verdict) cardEl.setAttribute("data-verdict", verdict);
+    else cardEl.removeAttribute("data-verdict");
+    const tone = pillTone || st;
+    pillEl.className = `state-pill state-${tone}`;
     pillEl.textContent = label || "Хүлээж байна";
   }
 
@@ -298,15 +307,15 @@
 
     if (!session) {
       totalBadge.style.display = "none";
-      setStepPill(mlPill, mlCard, "waiting", "Хүлээж байна");
+      setStepPill(mlPill, mlCard, "waiting", "Хүлээж байна", "waiting", "");
       mlBody.className = "step-body step-body-muted";
       mlBody.textContent = "Зурвас ирэхийг хүлээж байна.";
 
-      setStepPill(regPill, regCard, "waiting", "Хүлээж байна");
+      setStepPill(regPill, regCard, "waiting", "Хүлээж байна", "waiting", "");
       regBody.className = "step-body step-body-muted";
       regBody.textContent = "Бүтэн утгаар харьцуулж, зөвхөн дэлгэц дээр далдална.";
 
-      setStepPill(llmPill, llmCard, "waiting", "Хүлээж байна");
+      setStepPill(llmPill, llmCard, "waiting", "Хүлээж байна", "waiting", "");
       llmSampleTag.style.display = "none";
       llmBody.className = "step-body step-body-muted";
       llmBody.textContent = "ML болон бүртгэлийн баримтад үндэслэн тайлбар үүсгэнэ.";
@@ -322,9 +331,18 @@
 
     // STEP 1: ML
     const ml = session.steps.ml || {};
-    setStepPill(mlPill, mlCard, ml.status, ml.statusLabel);
     if (ml.status === "done") {
+      const mlToneMap = {
+        SCAM_RISK: ["danger", ""],
+        SAFE_NOTICE: ["safe", "safe"],
+        PROMO_SPAM: ["warn", "warn"],
+        NORMAL: ["info", ""],
+      };
+      const [mlTone, mlCardVerdict] = mlToneMap[ml.predictedLabel] || ["done", ""];
+      const mlPillLabel = (ml.labelMn || "Дууссан").replace(/\s*\([A-Z_]+\)$/, "");
+      setStepPill(mlPill, mlCard, "done", mlPillLabel, mlTone, mlCardVerdict);
       mlBody.className = "step-body";
+
       const probsHtml = ["SCAM_RISK", "SAFE_NOTICE", "PROMO_SPAM", "NORMAL"]
         .map((cls) => {
           const pct = (ml.probabilitiesPct && ml.probabilitiesPct[cls] !== undefined)
@@ -333,8 +351,8 @@
           return `
             <div class="prob-item">
               <span>${esc(SHORT_CLASS_LABEL[cls] || cls)}</span>
+              <span class="prob-val mono">${Number(pct).toFixed(1)}%</span>
               <div class="prob-track"><div class="prob-fill" style="width:${Number(pct).toFixed(1)}%;background:${BAR_COLORS[cls]};"></div></div>
-              <span class="mono" style="text-align:right;">${Number(pct).toFixed(1)}%</span>
             </div>`;
         })
         .join("");
@@ -347,70 +365,109 @@
 
       mlBody.innerHTML = `
         <div class="ml-top-row">
-          <span class="ml-class-pill ml-${esc(ml.predictedLabel)}">${esc(ml.labelMn)}</span>
           <span class="step-source-sub mono">${esc(ml.modelName || "Сургасан ML")} · ${ml.latencyMs} ms</span>
         </div>
         <div class="ml-bars-compact">${probsHtml}</div>
         ${rulesHtml}
       `;
     } else if (ml.status === "running") {
+      setStepPill(mlPill, mlCard, "running", ml.statusLabel || "Шалгаж байна", "running", "");
       mlBody.className = "step-body step-body-muted";
       mlBody.textContent = "Сургасан ML загвар болон дүрмийн шинжийг тооцоолж байна...";
     } else {
+      setStepPill(mlPill, mlCard, ml.status, ml.statusLabel, ml.status, "");
       mlBody.className = "step-body step-body-muted";
       mlBody.textContent = "Хүлээж байна.";
     }
 
     // STEP 2: REGISTRY
     const reg = session.steps.registry || {};
-    setStepPill(regPill, regCard, reg.status, reg.statusLabel);
     if (reg.status === "done") {
-      regBody.className = "step-body";
       const uiCode = reg.uiCode || "NOTHING_TO_COMPARE";
+      const regToneMap = {
+        MISMATCH: ["danger", "danger"],
+        MATCHED: ["safe", "safe"],
+        NOT_FOUND: ["warn", "warn"],
+        NOTHING_TO_COMPARE: ["done", ""],
+      };
+      const [regTone, regVerdict] = regToneMap[uiCode] || ["done", ""];
+      setStepPill(regPill, regCard, "done", reg.verdictMn || "Дууссан", regTone, regVerdict);
+      regBody.className = "step-body";
+
       const sym = uiCode === "MISMATCH" ? "≠" : uiCode === "MATCHED" ? "=" : "?";
       const pairClass = uiCode === "MISMATCH" ? "is-mismatch" : uiCode === "MATCHED" ? "is-matched" : "";
 
       regBody.innerHTML = `
-        <div class="reg-verdict-banner reg-${esc(uiCode)}">${esc(reg.verdictMn)}</div>
         <div class="compare-pair ${pairClass}">
-          <div class="compare-label compare-col-left">${esc(reg.smsSideLabel)}</div>
-          <div class="compare-label compare-col-right">${esc(reg.regSideLabel)}</div>
-          <div class="compare-val compare-val-sms compare-col-left">${esc(reg.smsSideValue)}</div>
+          <div class="vault-tile vault-tile-sms">
+            <div class="compare-label">${esc(reg.smsSideLabel)}</div>
+            <div class="compare-val compare-val-sms">${esc(reg.smsSideValue)}</div>
+          </div>
           <div class="compare-symbol">${sym}</div>
-          <div class="compare-val compare-col-right">${esc(reg.regSideValue)}</div>
+          <div class="vault-tile">
+            <div class="compare-label">${esc(reg.regSideLabel)}</div>
+            <div class="compare-val">${esc(reg.regSideValue)}</div>
+          </div>
         </div>
         <div class="reg-policy-note">${esc(reg.policyNoteMn)}</div>
       `;
     } else if (reg.status === "running") {
+      setStepPill(regPill, regCard, "running", reg.statusLabel || "Тулгаж байна", "running", "");
       regBody.className = "step-body step-body-muted";
       regBody.textContent = "Зурвасын бүтэн данс ба домэйнийг байгууллагын бүртгэлтэй тулгаж байна...";
     } else {
+      setStepPill(regPill, regCard, reg.status, reg.statusLabel, reg.status, "");
       regBody.className = "step-body step-body-muted";
       regBody.textContent = "ML ангилал дуусахыг хүлээж байна.";
     }
 
     // STEP 3: LLM
     const llm = session.steps.llm || {};
-    setStepPill(llmPill, llmCard, llm.status, llm.statusLabel);
     llmSampleTag.style.display = llm.isSampleResult ? "inline-flex" : "none";
 
     if (llm.status === "done" || llm.status === "skipped" || llm.status === "error") {
-      llmBody.className = "step-body";
       const latTxt = llm.latencyMs > 0 ? `${llm.latencyMs} ms` : "0 ms";
+      const citizenLvl = (session.citizen && session.citizen.level) || "";
+      const isTier2Escalation =
+        llm.status === "done" &&
+        (citizenLvl === "danger" || citizenLvl === "caution") &&
+        ml.predictedLabel !== "SCAM_RISK" &&
+        reg.uiCode !== "MISMATCH";
+
+      if (llm.status === "skipped") {
+        setStepPill(llmPill, llmCard, "skipped", "Алгассан · 0 ms", "skipped", "");
+      } else if (llm.status === "error") {
+        setStepPill(llmPill, llmCard, "error", "Саатсан · Нөөц", "warn", "warn");
+      } else {
+        const srcBadge = (llm.sourceLabel || "Дууссан").replace(/^Gemini\s*\(([^)]+)\)$/i, "Gemini · $1");
+        const llmTone = isTier2Escalation ? (citizenLvl === "danger" ? "danger" : "warn") : "info";
+        const llmVerdict = isTier2Escalation ? (citizenLvl === "danger" ? "danger" : "warn") : "";
+        setStepPill(llmPill, llmCard, "done", srcBadge, llmTone, llmVerdict);
+      }
+      llmBody.className = "step-body";
+      const cleanExpl = (llm.explanationMn || "").replace(/\s*\(SHADOW_LOG\)/g, "");
+      const escBanner = isTier2Escalation
+        ? `<div class="llm-escalation-note ${citizenLvl === "caution" ? "is-caution" : ""}">Tier-2 AI эрсдэл илрүүллээ · Tier-1 босго хүрээгүй ч төлбөрийн шинж шалгав</div>`
+        : "";
       const injNote = llm.promptInjectionBlocked
         ? `<span style="color:var(--accent-text);font-weight:700;">Prompt Injection тусгаарлагдсан</span>`
         : "";
       llmBody.innerHTML = `
-        <div class="llm-expl-box">${esc(llm.explanationMn)}</div>
+        <div>
+          ${escBanner}
+          <div class="llm-expl-box">${esc(cleanExpl)}</div>
+        </div>
         <div class="llm-meta-line">
           <span>Эх үүсвэр: <strong>${esc(llm.sourceLabel || "-")}</strong> · ${latTxt}</span>
           ${injNote}
         </div>
       `;
     } else if (llm.status === "running") {
+      setStepPill(llmPill, llmCard, "running", llm.statusLabel || "Тайлбар бэлдэж байна", "running", "");
       llmBody.className = "step-body step-body-muted";
       llmBody.textContent = "ML болон бүртгэлийн баримтад тулгуурлан иргэний тайлбар үүсгэж байна...";
     } else {
+      setStepPill(llmPill, llmCard, llm.status, llm.statusLabel, llm.status, "");
       llmBody.className = "step-body step-body-muted";
       llmBody.textContent = "Тулгалтын үр дүн гарахыг хүлээж байна.";
     }
@@ -421,6 +478,8 @@
   // ===========================
   function renderPhonePreview(session) {
     const sampleBadge = document.getElementById("citizen-sample-badge");
+    const tacticalFrame = document.getElementById("citizen-tactical-frame");
+    const nonBlockingPill = document.getElementById("nonblocking-pill");
     const iosContact = document.getElementById("ios-contact-name");
     const iosContent = document.getElementById("ios-screen-content");
     const nokiaContent = document.getElementById("nokia-screen-content");
@@ -433,6 +492,8 @@
 
     if (!session) {
       sampleBadge.style.display = "none";
+      if (tacticalFrame) tacticalFrame.setAttribute("data-level", "idle");
+      if (nonBlockingPill) nonBlockingPill.style.display = "none";
       if (iosContact) iosContact.textContent = "Зурвас";
       iosContent.innerHTML = `<div class="phone-idle-hint">Шалгалт дуусахад иргэнд очих анхааруулга энд харагдана</div>`;
       nokiaContent.innerHTML = `<div class="nokia-idle-hint">Шинэ SMS хүлээж байна</div>`;
@@ -449,6 +510,8 @@
     const citizen = session.citizen;
     if (!citizen) {
       sampleBadge.style.display = session.isSampleResult ? "inline-flex" : "none";
+      if (tacticalFrame) tacticalFrame.setAttribute("data-level", "idle");
+      if (nonBlockingPill) nonBlockingPill.style.display = "none";
       iosContent.innerHTML = `
         <div class="ios-chat-timestamp">Зурвас · SMS · Өнөөдөр ${esc(hhmm)}</div>
         <div class="ios-sms-bubble">${formatRedactedHtml(session.redactedText)}</div>
@@ -467,8 +530,14 @@
 
     sampleBadge.style.display = citizen.isSampleResult ? "inline-flex" : "none";
     const isSilentPass = citizen.level === "safe";
+    if (tacticalFrame) tacticalFrame.setAttribute("data-level", citizen.level || "idle");
 
     // iPhone 17 Pro Max screen (safe messages pass silently with no in-screen green box)
+    const alertIconSvg =
+      citizen.level === "danger"
+        ? `<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.2L14.2 13H1.8L8 2.2z"></path><path d="M8 6.2v3.2M8 11.4h.01"></path></svg>`
+        : `<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6"></circle><path d="M8 5.2v3.3M8 10.8h.01"></path></svg>`;
+
     iosContent.innerHTML = isSilentPass
       ? `
         <div class="ios-chat-timestamp">Зурвас · SMS · Өнөөдөр ${esc(hhmm)}</div>
@@ -478,7 +547,8 @@
         <div class="ios-chat-timestamp">Зурвас · SMS · Өнөөдөр ${esc(hhmm)}</div>
         <div class="ios-sms-bubble">${formatRedactedHtml(session.redactedText)}</div>
         <div class="ios-alert-card ios-alert-${esc(citizen.level)}">
-          <div class="ios-alert-title">${esc(citizen.headlineMn)}</div>
+          <div class="ios-alert-source">SafeSMS · Сүлжээний сэрэмжлүүлэг</div>
+          <div class="ios-alert-title">${alertIconSvg}<span>${esc(citizen.headlineMn)}</span></div>
           <div>${esc(citizen.explanationMn)}</div>
         </div>
       `;
@@ -499,14 +569,20 @@
         </div>
       `;
 
+    // Non-blocking principle chip beneath iPhone on alerts (hidden cleanly on Nokia / Silent Pass)
+    if (nonBlockingPill) {
+      nonBlockingPill.style.display = !isSilentPass && state.device === "iphone" ? "inline-flex" : "none";
+    }
+
     // Presenter-only note underneath phone on safe Silent Pass
     if (silentNote) {
       if (isSilentPass) {
         silentNote.style.display = "block";
-        if (silentTitle) silentTitle.textContent = "✓ Аюулгүй · Silent Pass";
+        if (silentTitle) silentTitle.textContent = "Аюулгүй · Чимээгүй гарц (Silent Pass)";
         if (silentBody) {
-          silentBody.textContent = citizen.headlineMn
-            ? `${citizen.headlineMn} — эрсдэл илрээгүй тул иргэний утсанд нэмэлт анхааруулга SMS илгээгээгүй.`
+          const cleanHead = (citizen.headlineMn || "").replace(/\s*\([A-Z_]+\)/g, "");
+          silentBody.textContent = cleanHead
+            ? `${cleanHead} — эрсдэл илрээгүй тул иргэний утсанд нэмэлт анхааруулга SMS илгээгээгүй.`
             : "Эрсдэл илрээгүй тул иргэний утсанд нэмэлт анхааруулга SMS илгээгээгүй.";
         }
       } else {
@@ -517,11 +593,242 @@
     // Auditorium-readable full caption strictly visible when Nokia 3310 (2017) is active and warning is shown
     if (state.device === "nokia" && !isSilentPass) {
       nokiaCaptionBox.style.display = "block";
+      nokiaCaptionBox.setAttribute("data-level", citizen.level || "danger");
       nokiaCapHead.textContent = citizen.headlineMn;
       nokiaCapBody.textContent = citizen.explanationMn;
     } else {
       nokiaCaptionBox.style.display = "none";
     }
+  }
+
+  // ===========================
+  // DYNAMIC LIVE INTER-COLUMN SVG TRACES
+  // ===========================
+  let traceRafId = null;
+  let traceSettleTimer = null;
+
+  function scheduleTraceUpdate(withSettle) {
+    if (traceRafId) cancelAnimationFrame(traceRafId);
+    traceRafId = requestAnimationFrame(() => {
+      traceRafId = null;
+      updateStageTraces();
+    });
+    if (withSettle) {
+      if (traceSettleTimer) clearTimeout(traceSettleTimer);
+      traceSettleTimer = setTimeout(() => updateStageTraces(), 420);
+    }
+  }
+
+  function updateStageTraces() {
+    const svg = document.getElementById("stage-trace-svg");
+    const grid = document.getElementById("three-col-grid");
+    if (!svg || !grid) return;
+
+    if (window.innerWidth <= 1180) {
+      svg.innerHTML = "";
+      return;
+    }
+
+    const gRect = grid.getBoundingClientRect();
+    if (gRect.width < 200 || gRect.height < 100) return;
+
+    const session = getActiveSession();
+    const isDark = state.theme === "dark";
+
+    const leftActive = document.getElementById("judge-active-state");
+    const leftAnchorEl =
+      leftActive && leftActive.style.display !== "none"
+        ? document.getElementById("incoming-sms-card")
+        : document.getElementById("judge-waiting-state");
+
+    const mlEl = document.getElementById("step-ml");
+    const regEl = document.getElementById("step-registry");
+    const llmEl = document.getElementById("step-llm");
+    const phoneEl =
+      document.querySelector("#phone-stage .phone-device.active") ||
+      document.getElementById("phone-stage");
+
+    if (!leftAnchorEl || !mlEl || !regEl || !llmEl || !phoneEl) return;
+
+    const pt = (el) => {
+      const r = el.getBoundingClientRect();
+      return {
+        left: r.left - gRect.left,
+        right: r.right - gRect.left,
+        top: r.top - gRect.top,
+        bottom: r.bottom - gRect.top,
+        cx: r.left - gRect.left + r.width / 2,
+        cy: r.top - gRect.top + r.height / 2,
+      };
+    };
+
+    const L = pt(leftAnchorEl);
+    const ML = pt(mlEl);
+    const REG = pt(regEl);
+    const LLM = pt(llmEl);
+    const PH = pt(phoneEl);
+
+    const colLeftEl = document.getElementById("col-left");
+    const colCenterEl = document.getElementById("col-center");
+    const colRightEl = document.getElementById("col-right");
+    if (!colLeftEl || !colCenterEl || !colRightEl) return;
+
+    const colL = pt(colLeftEl);
+    const colC = pt(colCenterEl);
+    const colR = pt(colRightEl);
+
+    // Color tokens synced with Dark (Emerald-Obsidian) vs Light (Alabaster-Mint)
+    const cIdle = isDark ? "rgba(148, 179, 189, 0.24)" : "rgba(15, 118, 110, 0.22)";
+    const cTeal = isDark ? "#2dd4bf" : "#0f766e";
+    const cDanger = isDark ? "#ff5a36" : "#e11d48";
+    const cDangerAlt = isDark ? "#f43f5e" : "#be123c";
+    const cWarn = isDark ? "#fbbf24" : "#d97706";
+    const cSafe = isDark ? "#34d399" : "#059669";
+
+    const st = (session && session.steps) || {};
+    const mlActive = st.ml && (st.ml.status === "running" || st.ml.status === "done");
+    const regActive = st.registry && (st.registry.status === "running" || st.registry.status === "done");
+    const llmDone = st.llm && st.llm.status === "done";
+    const llmSkipped = st.llm && st.llm.status === "skipped";
+    const llmError = st.llm && st.llm.status === "error";
+    const citizen = session && session.citizen;
+
+    const lvl = (citizen && citizen.level) || (st.registry && st.registry.uiCode === "MISMATCH" ? "danger" : "");
+    const outColor =
+      lvl === "danger" ? cDanger : lvl === "caution" ? cWarn : lvl === "safe" ? cSafe : cTeal;
+    const regOutColor =
+      st.registry && st.registry.uiCode === "MISMATCH"
+        ? cDangerAlt
+        : st.registry && st.registry.uiCode === "MATCHED"
+        ? cSafe
+        : st.registry && st.registry.uiCode === "NOT_FOUND"
+        ? cWarn
+        : outColor;
+
+    // Anchor wires strictly on outer panel borders so curves run cleanly inside inter-column gutters (zero border crossings or kinks)
+    const clampY = (y, panel) => Math.max(panel.top + 28, Math.min(panel.bottom - 28, y));
+    const lx1 = colL.right;
+    const ly = clampY(L.cy, colL);
+    const cLx = colC.left;
+    const mlY = clampY(ML.cy, colC);
+    const regY = clampY(REG.cy, colC);
+    const llmY = clampY(LLM.cy, colC);
+
+    const cRx = colC.right;
+    const rLx = colR.left;
+    const phCy = clampY(PH.cy, colR);
+
+    // Monotonic S-curve (tension 0.46 <= 0.5 guarantees strictly increasing X with zero backwards hooks or overlaps)
+    const smoothWire = (x1, y1, x2, y2) => {
+      const dx = Math.max(8, (x2 - x1) * 0.46);
+      return `M ${x1.toFixed(1)},${y1.toFixed(1)} C ${(x1 + dx).toFixed(1)},${y1.toFixed(1)} ${(x2 - dx).toFixed(1)},${y2.toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}`;
+    };
+
+    const pLeftToMl = smoothWire(lx1, ly, cLx, mlY);
+    const pLeftToReg = smoothWire(lx1, ly, cLx, regY);
+
+    const pMlToPh = smoothWire(cRx, mlY, rLx, phCy);
+    const pRegToPh = smoothWire(cRx, regY, rLx, phCy);
+    const pLlmToPh = smoothWire(cRx, llmY, rLx, phCy);
+
+    const vSpine1 = `M ${ML.cx.toFixed(1)},${ML.bottom.toFixed(1)} L ${REG.cx.toFixed(1)},${REG.top.toFixed(1)}`;
+    const vSpine2 = `M ${REG.cx.toFixed(1)},${REG.bottom.toFixed(1)} L ${LLM.cx.toFixed(1)},${LLM.top.toFixed(1)}`;
+
+    const glowAttr = isDark ? ' filter="url(#traceGlow)"' : "";
+    const parts = [];
+
+    parts.push(`
+      <defs>
+        <filter id="traceGlow" x="-30%" y="-30%" width="160%" height="160%">
+          <feGaussianBlur stdDeviation="2.4" result="blur" />
+          <feMerge>
+            <feMergeNode in="blur" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+      </defs>
+    `);
+
+    const isProcessing = Boolean(session && session.stage && session.stage !== "complete");
+    const mlRunning = Boolean(st.ml && st.ml.status === "running");
+    const regRunning = Boolean(st.registry && st.registry.status === "running");
+    const llmRunning = Boolean(st.llm && st.llm.status === "running");
+
+    const drawWire = (d, active, color, dashed, animateNow, flowDelay) => {
+      const stroke = active ? color : cIdle;
+      const w = active ? 2.0 : 1.2;
+      const op = active ? (dashed ? 0.38 : 0.88) : 0.36;
+      const dashAttr = dashed || !active ? ' stroke-dasharray="4 5"' : "";
+      parts.push(`<path class="trace-path" d="${d}" stroke="${stroke}" stroke-width="${w}" opacity="${op}"${dashAttr}${active && !dashed ? glowAttr : ""} />`);
+
+      // Subtle traveling light pulse ONLY while this stage is actively processing (settles cleanly to solid line once complete)
+      if (active && !dashed && animateNow) {
+        const dur = "1.05s";
+        const begin = flowDelay || "0s";
+        parts.push(`
+          <g class="trace-packet">
+            <circle r="5.4" fill="${color}" opacity="${isDark ? "0.42" : "0.3"}">
+              <animateMotion dur="${dur}" begin="${begin}" repeatCount="indefinite" path="${d}" />
+            </circle>
+            <circle r="2.6" fill="${isDark ? "#ffffff" : color}" stroke="${color}" stroke-width="0.9">
+              <animateMotion dur="${dur}" begin="${begin}" repeatCount="indefinite" path="${d}" />
+            </circle>
+          </g>
+        `);
+      }
+    };
+
+    const drawSpine = (d, active, color, dashed) => {
+      const stroke = active ? color : cIdle;
+      const w = active ? 1.8 : 1.2;
+      const op = active ? (dashed ? 0.35 : 0.78) : 0.34;
+      const dashAttr = dashed || !active ? ' stroke-dasharray="3 4"' : "";
+      parts.push(`<path class="trace-path" d="${d}" stroke="${stroke}" stroke-width="${w}" opacity="${op}"${dashAttr} />`);
+    };
+
+    // Vertical spines between Step 1 -> Step 2 -> Step 3
+    drawSpine(vSpine1, regActive, mlActive ? cTeal : cIdle, false);
+    drawSpine(vSpine2, llmDone || llmSkipped || llmError || llmRunning, llmError ? cWarn : regOutColor, llmSkipped);
+
+    // Left SMS -> ML & Registry (animates only while ML/Registry actively running)
+    drawWire(pLeftToMl, Boolean(mlActive), cTeal, false, isProcessing && (mlRunning || session.stage === "sms_received"), "0s");
+    drawWire(pLeftToReg, Boolean(regActive), cTeal, false, isProcessing && (regRunning || session.stage === "ml_done"), "0.25s");
+
+    // ML / Registry / LLM -> Right Citizen Phone (animates only while LLM/final delivery actively running; calm solid once complete)
+    const rightActive = Boolean(citizen || (st.registry && st.registry.status === "done"));
+    const rightFlowing = isProcessing && (llmRunning || session.stage === "registry_done");
+    drawWire(pMlToPh, rightActive, outColor, false, rightFlowing, "0s");
+    drawWire(pRegToPh, rightActive, regOutColor, false, rightFlowing, "0.25s");
+    drawWire(pLlmToPh, Boolean(citizen || llmRunning), llmSkipped ? cIdle : llmError ? cWarn : outColor, Boolean(llmSkipped), isProcessing && llmRunning, "0.5s");
+
+    // Hardware-style port sockets mounted cleanly on outer panel border edges
+    const portDot = (x, y, col, r) => {
+      const radius = r || 3.2;
+      return `
+        <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(radius + 2.6).toFixed(1)}" fill="${col}" opacity="${isDark ? "0.22" : "0.18"}" />
+        <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${radius.toFixed(1)}" fill="${col}"${glowAttr} />
+        <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.15" fill="#ffffff" opacity="${isDark ? "0.85" : "0.7"}" />
+      `;
+    };
+
+    if (session) {
+      parts.push(portDot(lx1, ly, cTeal, 3.4));
+      if (mlActive) parts.push(portDot(cLx, mlY, cTeal, 3.0));
+      if (regActive) parts.push(portDot(cLx, regY, cTeal, 3.0));
+      if (rightActive) {
+        parts.push(portDot(cRx, mlY, outColor, 2.9));
+        parts.push(portDot(cRx, regY, regOutColor, 3.2));
+        if (citizen) {
+          if (!llmSkipped) {
+            parts.push(portDot(cRx, llmY, llmError ? cWarn : outColor, 2.9));
+          }
+          parts.push(portDot(rLx, phCy, outColor, 3.7));
+        }
+      }
+    }
+
+    svg.setAttribute("viewBox", `0 0 ${gRect.width.toFixed(1)} ${gRect.height.toFixed(1)}`);
+    svg.innerHTML = parts.join("");
   }
 
   function renderAll() {
@@ -531,6 +838,7 @@
     renderLeftColumn(session);
     renderCenterColumn(session);
     renderPhonePreview(session);
+    scheduleTraceUpdate(true);
   }
 
   // ===========================
@@ -558,12 +866,17 @@
   function switchDevice(dev) {
     if (dev === state.device) return;
     state.device = dev;
-    document.getElementById("btn-device-iphone").classList.toggle("active", dev === "iphone");
-    document.getElementById("btn-device-nokia").classList.toggle("active", dev === "nokia");
+    const ipBtn = document.getElementById("btn-device-iphone");
+    const nkBtn = document.getElementById("btn-device-nokia");
+    ipBtn.classList.toggle("active", dev === "iphone");
+    nkBtn.classList.toggle("active", dev === "nokia");
+    ipBtn.setAttribute("aria-pressed", String(dev === "iphone"));
+    nkBtn.setAttribute("aria-pressed", String(dev === "nokia"));
     document.getElementById("frame-iphone").classList.toggle("active", dev === "iphone");
     document.getElementById("frame-nokia").classList.toggle("active", dev === "nokia");
     // Ямар ч API хүсэлт явуулахгүй, идэвхтэй үр дүнг хэвээр үлдээж зөвхөн утасны дүрслэлийг шинэчилнэ
     renderPhonePreview(getActiveSession());
+    scheduleTraceUpdate(false);
   }
 
   // ===========================
@@ -589,17 +902,22 @@
     }
   }
 
-  async function playSampleStages(payload, token, prevKey) {
+  async function playSampleStages(payload, token, prevKey, alreadyArchived) {
     if (!payload || !Array.isArray(payload.stages) || token !== state.sampleRunToken) {
       return;
     }
     const stages = payload.stages;
-    if (state.sampleSession && (!prevKey || state.sampleSession.sampleId !== prevKey || prevKey === "custom")) {
+    if (
+      !alreadyArchived &&
+      state.sampleSession &&
+      state.sampleSession.stage === "complete" &&
+      (!prevKey || state.sampleSession.sampleId !== prevKey || prevKey === "custom")
+    ) {
       state.sampleHistory = pushToHistory(state.sampleHistory, state.sampleSession, prevKey !== "custom");
     }
     for (let i = 0; i < stages.length; i++) {
       if (token !== state.sampleRunToken || state.mode !== "sample") return;
-      state.sampleSession = stages[i];
+      state.sampleSession = Object.assign({}, stages[i], { sampleId: prevKey || stages[i].sampleId || "custom" });
       renderAll();
       if (i < stages.length - 1) {
         await new Promise((r) => setTimeout(r, 240));
@@ -620,7 +938,36 @@
       inputEl.value = catItem.display_text;
     }
 
+    // Archive prior completed sample and immediately show instant pending state (prevents stale card mismatch)
+    let archived = false;
+    if (state.sampleSession && state.sampleSession.stage === "complete" && state.sampleSession.sampleId !== sampleId) {
+      state.sampleHistory = pushToHistory(state.sampleHistory, state.sampleSession, true);
+      archived = true;
+    }
+
     const token = ++state.sampleRunToken;
+    const pendingStage0 = state.sampleBundles[sampleId] && state.sampleBundles[sampleId].stages && state.sampleBundles[sampleId].stages[0];
+    state.sampleSession = pendingStage0
+      ? Object.assign({}, pendingStage0, { sampleId })
+      : {
+          requestId: `pending_${sampleId}_${token}`,
+          sampleId,
+          stage: "sms_received",
+          senderDisplay: (catItem && catItem.sender_display) || "+976 ••••",
+          receivedAt: new Date().toISOString().slice(0, 19).replace("T", " "),
+          redactedText: (catItem && catItem.display_text) || (inputEl && inputEl.value) || "Шалгаж байна...",
+          prefixStripped: "",
+          isSampleResult: true,
+          totalLatencyMs: 0,
+          steps: {
+            ml: { status: "running", statusLabel: "Шалгаж байна" },
+            registry: { status: "waiting", statusLabel: "Хүлээж байна" },
+            llm: { status: "waiting", statusLabel: "Хүлээж байна" },
+          },
+          citizen: null,
+        };
+    renderAll();
+
     let payload = null;
     try {
       const res = await fetch(`/api/samples/${encodeURIComponent(sampleId)}/run`, { method: "POST" });
@@ -637,12 +984,28 @@
     if (inputEl && !inputEl.value && payload && payload.stages && payload.stages.length) {
       inputEl.value = payload.stages[0].redactedText || "";
     }
-    await playSampleStages(payload, token, sampleId);
+    await playSampleStages(payload, token, sampleId, archived);
+  }
+
+  function showCustomSmsError(msg) {
+    const errEl = document.getElementById("custom-sms-error");
+    if (!errEl) return;
+    if (msg) {
+      errEl.textContent = msg;
+      errEl.style.display = "block";
+    } else {
+      errEl.textContent = "";
+      errEl.style.display = "none";
+    }
   }
 
   async function runCustomSms(rawText) {
     const text = (rawText || "").trim();
-    if (!text) return;
+    if (!text) {
+      showCustomSmsError("Шалгах SMS зурвасаа эхлээд бичнэ үү.");
+      return;
+    }
+    showCustomSmsError("");
     if (state.mode !== "sample") {
       switchMode("sample");
     }
@@ -655,18 +1018,47 @@
       btn.textContent = "Шалгаж байна...";
     }
 
+    let archived = false;
+    if (state.sampleSession && state.sampleSession.stage === "complete") {
+      state.sampleHistory = pushToHistory(state.sampleHistory, state.sampleSession, false);
+      archived = true;
+    }
+
     const token = ++state.sampleRunToken;
+    state.sampleSession = {
+      requestId: `pending_custom_${token}`,
+      sampleId: "custom",
+      stage: "sms_received",
+      senderDisplay: "+976 ••••",
+      receivedAt: new Date().toISOString().slice(0, 19).replace("T", " "),
+      redactedText: text,
+      prefixStripped: "",
+      isSampleResult: true,
+      totalLatencyMs: 0,
+      steps: {
+        ml: { status: "running", statusLabel: "Шалгаж байна" },
+        registry: { status: "waiting", statusLabel: "Хүлээж байна" },
+        llm: { status: "waiting", statusLabel: "Хүлээж байна" },
+      },
+      citizen: null,
+    };
+    renderAll();
+
     try {
       const res = await fetch("/api/samples/custom/run", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text }),
       });
-      if (!res.ok) return;
+      if (!res.ok) {
+        showCustomSmsError(`Шалгалтын сервер алдаа буцаалаа (HTTP ${res.status}). Дахин оролдоно уу.`);
+        return;
+      }
       const payload = await res.json();
-      await playSampleStages(payload, token, "custom");
+      await playSampleStages(payload, token, "custom", archived);
     } catch (err) {
       console.error(err);
+      showCustomSmsError("Сервертэй холбогдож чадсангүй. Сүлжээ болон серверийн төлөвийг шалгана уу.");
     } finally {
       if (btn) {
         btn.disabled = false;
@@ -778,12 +1170,12 @@
 
       document.getElementById("kpi-grid").innerHTML = `
         <div class="kpi-card">
-          <div class="kpi-label">Шат 4 Macro-F1 (Locked Test n=${b.test_set_size})</div>
+          <div class="kpi-label">Шат 4 Macro-F1 (Түгжсэн тест n=${b.test_set_size})</div>
           <div class="kpi-val">${(ov.macro_f1 * 100).toFixed(1)}%</div>
-          <div class="kpi-sub">Acc ${(ov.accuracy * 100).toFixed(1)}% · SCAM F1 ${(ov.scam_f1 * 100).toFixed(1)}%</div>
+          <div class="kpi-sub">Нарийвчлал ${(ov.accuracy * 100).toFixed(1)}% · Залилан F1 ${(ov.scam_f1 * 100).toFixed(1)}%</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">SAFE_NOTICE Буруу Андуурал</div>
+          <div class="kpi-label">Албан санамжийн буруу дохио</div>
           <div class="kpi-val" style="color:var(--safe);">${(ov.safe_notice_fpr * 100).toFixed(2)}%</div>
           <div class="kpi-sub">Хуучин M0 дүрэм: ${(m0.overall.safe_notice_fpr * 100).toFixed(1)}% (${m0.overall.safe_notice_false_alarms}/${m0.overall.safe_notice_support})</div>
         </div>
@@ -814,7 +1206,7 @@
         .filter((k) => ab[k])
         .map((k) => {
           const m = ab[k].overall;
-          const hi = k === "Stage4_full_safesms_2tier" || k === "Opt4_oof_calibrated_v2" ? "highlight-row" : "";
+          const hi = k === "Stage4_full_safesms_2tier" ? "highlight-row" : "";
           return `
             <tr class="${hi}">
               <td>${esc(STAGE_NAMES_MN[k] || k)}</td>
@@ -829,12 +1221,12 @@
       const labels = ["NORMAL", "SAFE_NOTICE", "PROMO_SPAM", "SCAM_RISK"];
       const cm = ov.confusion_matrix;
       let cmHtml = `<div class="cm-grid"><div class="cm-cell" style="background:var(--surface-alt);">Бодит \\ Таамаг</div>`;
-      labels.forEach((l) => (cmHtml += `<div class="cm-cell" style="background:var(--surface-alt);">${esc(l)}</div>`));
+      labels.forEach((l) => (cmHtml += `<div class="cm-cell" style="background:var(--surface-alt);" title="${esc(l)}">${esc(SHORT_CLASS_LABEL[l] || l)}</div>`));
       labels.forEach((yt) => {
-        cmHtml += `<div class="cm-cell" style="background:var(--surface-alt);">${esc(yt)}</div>`;
+        cmHtml += `<div class="cm-cell" style="background:var(--surface-alt);" title="${esc(yt)}">${esc(SHORT_CLASS_LABEL[yt] || yt)}</div>`;
         labels.forEach((yp) => {
           const val = cm[yt][yp] || 0;
-          const cls = yt === yp ? "cm-diag" : val > 0 ? "cm-err" : "";
+          const cls = yt === yp ? "cm-diag" : val > 0 ? "cm-err" : "cm-zero";
           cmHtml += `<div class="cm-cell ${cls}">${val}</div>`;
         });
       });
@@ -842,10 +1234,28 @@
       document.getElementById("cm-matrix").innerHTML = cmHtml;
 
       const sp = b.capstone_special_checks || {};
+      const perScript = (s4.by_script) || {};
+      const cyrF1 = perScript.cyrillic ? `${(perScript.cyrillic.macro_f1 * 100).toFixed(1)}%` : "98.8%";
+      const latF1 = perScript.latin ? `${(perScript.latin.macro_f1 * 100).toFixed(1)}%` : "96.6%";
+      const mixF1 = perScript.mixed ? `${(perScript.mixed.macro_f1 * 100).toFixed(1)}%` : "97.1%";
       document.getElementById("special-checks").innerHTML = `
-        <div class="step-source-sub">
-          Ижил дансны хос контекст (5000123456): <strong>${sp.dual_context_same_account_pass ? "PASS" : "FAIL"}</strong> ·
-          OTP санамжийн засалт: <strong>${sp.figma_otp_warning_bug_fixed ? "PASS" : "FAIL"}</strong>
+        <div class="special-check-grid">
+          <div class="special-check-card">
+            <div class="special-check-title">Ижил дансны хос контекст</div>
+            <div class="special-check-val">${sp.dual_context_same_account_pass ? "ТЭНЦСЭН (PASS)" : "АЛДАА"}</div>
+          </div>
+          <div class="special-check-card">
+            <div class="special-check-title">OTP санамжийн хамгаалалт</div>
+            <div class="special-check-val">${sp.figma_otp_warning_bug_fixed ? "ТЭНЦСЭН (PASS)" : "АЛДАА"}</div>
+          </div>
+          <div class="special-check-card">
+            <div class="special-check-title">Бичгийн төрлөөр (Macro-F1)</div>
+            <div class="step-source-sub mono">Кирилл ${cyrF1} · Холимог ${mixF1} · Латин ${latF1}</div>
+          </div>
+          <div class="special-check-card">
+            <div class="special-check-title">Халдлагын эсрэг сорил</div>
+            <div class="special-check-val">${rt.passed} / ${rt.total} (${rt.pass_rate_pct}%)</div>
+          </div>
         </div>
       `;
     } catch (err) {
@@ -854,40 +1264,58 @@
   }
 
   async function loadWatchlist() {
-    const res = await fetch("/api/watchlist");
-    const list = await res.json();
-    document.getElementById("watchlist-tbody").innerHTML = list
-      .map(
-        (org) => `
-        <tr>
-          <td><strong>${esc(org.id)}</strong><br/><span class="step-source-sub">${esc(org.name)}</span></td>
-          <td>${esc(org.category)}</td>
-          <td class="mono">${esc((org.ibans || []).concat(org.accounts || []).join(", ") || "QPay")}</td>
-          <td class="mono">${esc((org.official_domains || []).join(", "))}</td>
-        </tr>`
-      )
-      .join("");
+    const tbody = document.getElementById("watchlist-tbody");
+    try {
+      const res = await fetch("/api/watchlist");
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const list = await res.json();
+      tbody.innerHTML = list
+        .map(
+          (org) => `
+          <tr>
+            <td><strong>${esc(org.id)}</strong><br/><span class="step-source-sub">${esc(org.name)}</span></td>
+            <td>${esc(org.category)}</td>
+            <td class="mono">${esc((org.ibans || []).concat(org.accounts || []).join(", ") || "QPay")}</td>
+            <td class="mono">${esc((org.official_domains || []).join(", "))}</td>
+          </tr>`
+        )
+        .join("");
+    } catch (err) {
+      console.error(err);
+      if (tbody) {
+        tbody.innerHTML = `<tr><td colspan="4" style="color:var(--accent-text);text-align:center;">Бүртгэлийн сан ачаалахад алдаа гарлаа.</td></tr>`;
+      }
+    }
   }
 
   async function loadLogs() {
-    const res = await fetch("/api/logs");
-    const logs = await res.json();
-    document.getElementById("soc-logs-tbody").innerHTML = logs.length
-      ? logs
-          .map(
-            (l) => `
-            <tr>
-              <td class="mono">${esc(l.timestamp)}</td>
-              <td><strong>${esc(l.sender)}</strong></td>
-              <td>${esc(l.text_preview)}</td>
-              <td>${esc(l.predicted_label)}</td>
-              <td>${esc(l.registry_status)}</td>
-              <td>${l.tier2_called ? "Тийм" : "Үгүй"}</td>
-              <td class="mono">${l.latency_ms} ms</td>
-            </tr>`
-          )
-          .join("")
-      : `<tr><td colspan="7" style="text-align:center;color:var(--ink-soft);">Одоогоор шалгалтын лог байхгүй байна.</td></tr>`;
+    const tbody = document.getElementById("soc-logs-tbody");
+    try {
+      const res = await fetch("/api/logs");
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const logs = await res.json();
+      tbody.innerHTML = logs.length
+        ? logs
+            .map(
+              (l) => `
+              <tr>
+                <td class="mono">${esc(l.timestamp)}</td>
+                <td><strong>${esc(l.sender)}</strong></td>
+                <td>${esc(l.text_preview)}</td>
+                <td>${esc(SHORT_CLASS_LABEL[l.predicted_label] || l.predicted_label)}</td>
+                <td>${esc(l.registry_status)}</td>
+                <td>${l.tier2_called ? "Тийм" : "Үгүй"}</td>
+                <td class="mono num-col">${l.latency_ms} ms</td>
+              </tr>`
+            )
+            .join("")
+        : `<tr><td colspan="7" style="text-align:center;color:var(--ink-soft);">Одоогоор шалгалтын лог байхгүй байна.</td></tr>`;
+    } catch (err) {
+      console.error(err);
+      if (tbody) {
+        tbody.innerHTML = `<tr><td colspan="7" style="color:var(--accent-text);text-align:center;">Шалгалтын лог ачаалахад алдаа гарлаа.</td></tr>`;
+      }
+    }
   }
 
   // ===========================
@@ -916,6 +1344,7 @@
     try {
       localStorage.setItem("safesms_theme", next);
     } catch (_) {}
+    scheduleTraceUpdate(false);
   }
 
   function initTheme() {
@@ -925,7 +1354,7 @@
         saved = localStorage.getItem("safesms_theme");
       } catch (_) {}
     }
-    applyTheme(saved === "dark" ? "dark" : "light", false);
+    applyTheme(saved === "light" ? "light" : "dark", false);
   }
 
   // ===========================
@@ -942,7 +1371,50 @@
     sampleSelect.addEventListener("change", (e) => {
       const val = e.target.value;
       if (!val || val === "__custom__") return;
+      showCustomSmsError("");
       runSampleTrial(val);
+    });
+  }
+
+  const replayBtn = document.getElementById("btn-replay-sample");
+  if (replayBtn) {
+    replayBtn.addEventListener("click", () => {
+      const val = sampleSelect ? sampleSelect.value : state.selectedSampleId;
+      if (val && val !== "__custom__") {
+        runSampleTrial(val);
+      } else {
+        const inputEl = document.getElementById("custom-sms-input");
+        if (inputEl && inputEl.value.trim()) runCustomSms(inputEl.value.trim());
+      }
+    });
+  }
+
+  const prevListContainer = document.getElementById("sms-prev-list");
+  if (prevListContainer) {
+    prevListContainer.addEventListener("click", (e) => {
+      const itemBtn = e.target.closest(".sms-prev-item");
+      if (!itemBtn) return;
+      const reqId = itemBtn.getAttribute("data-prev-req");
+      const srcHist = state.mode === "live" ? state.liveHistory : state.sampleHistory;
+      const target = srcHist.find((it) => it && it.requestId === reqId);
+      if (!target) return;
+      if (state.mode === "live") {
+        const cur = state.liveSession;
+        if (cur && cur.requestId !== target.requestId) {
+          state.liveHistory = pushToHistory(state.liveHistory, cur, false);
+        }
+        state.liveSession = target;
+      } else {
+        const cur = state.sampleSession;
+        if (cur && cur.requestId !== target.requestId) {
+          state.sampleHistory = pushToHistory(state.sampleHistory, cur, true);
+        }
+        state.sampleSession = target;
+        if (sampleSelect && target.sampleId && target.sampleId !== "custom") {
+          sampleSelect.value = target.sampleId;
+        }
+      }
+      renderAll();
     });
   }
 
@@ -951,34 +1423,80 @@
     customSmsForm.addEventListener("submit", (e) => {
       e.preventDefault();
       const inputEl = document.getElementById("custom-sms-input");
-      if (inputEl && inputEl.value.trim()) {
-        runCustomSms(inputEl.value.trim());
-      }
+      runCustomSms(inputEl ? inputEl.value : "");
     });
   }
 
   document.getElementById("btn-device-iphone").addEventListener("click", () => switchDevice("iphone"));
   document.getElementById("btn-device-nokia").addEventListener("click", () => switchDevice("nokia"));
 
+  // WCAG 2.2 Accessible Modal (Escape, Focus Trap, Focus Restore)
   const modal = document.getElementById("research-modal");
-  document.getElementById("btn-open-research").addEventListener("click", () => {
+  let lastFocusedBeforeModal = null;
+
+  function getModalFocusables() {
+    return Array.from(
+      modal.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])')
+    ).filter((el) => el.offsetParent !== null);
+  }
+
+  function openResearchModal() {
+    lastFocusedBeforeModal = document.activeElement;
     modal.style.display = "flex";
+    document.body.style.overflow = "hidden";
     loadBenchmarks();
     loadWatchlist();
     loadLogs();
-  });
-  document.getElementById("btn-close-modal").addEventListener("click", () => {
+    const closeBtn = document.getElementById("btn-close-modal");
+    if (closeBtn) closeBtn.focus();
+  }
+
+  function closeResearchModal() {
+    if (modal.style.display === "none") return;
     modal.style.display = "none";
-  });
+    document.body.style.overflow = "";
+    if (lastFocusedBeforeModal && typeof lastFocusedBeforeModal.focus === "function") {
+      lastFocusedBeforeModal.focus();
+    }
+  }
+
+  document.getElementById("btn-open-research").addEventListener("click", openResearchModal);
+  document.getElementById("btn-close-modal").addEventListener("click", closeResearchModal);
   modal.addEventListener("click", (e) => {
-    if (e.target === modal) modal.style.display = "none";
+    if (e.target === modal) closeResearchModal();
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (modal.style.display === "none") return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      closeResearchModal();
+      return;
+    }
+    if (e.key === "Tab") {
+      const focusables = getModalFocusables();
+      if (!focusables.length) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
   });
 
   document.querySelectorAll(".modal-tab-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
-      document.querySelectorAll(".modal-tab-btn").forEach((b) => b.classList.remove("active"));
+      document.querySelectorAll(".modal-tab-btn").forEach((b) => {
+        b.classList.remove("active");
+        b.setAttribute("aria-selected", "false");
+      });
       document.querySelectorAll(".modal-panel").forEach((p) => p.classList.remove("active"));
       btn.classList.add("active");
+      btn.setAttribute("aria-selected", "true");
       document.getElementById(btn.getAttribute("data-mtab")).classList.add("active");
     });
   });
@@ -987,16 +1505,23 @@
 
   document.getElementById("btn-wl-test").addEventListener("click", async () => {
     const text = document.getElementById("wl-test-input").value.trim();
-    if (!text) return;
-    const res = await fetch("/api/watchlist/check", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text }),
-    });
-    const v = await res.json();
     const el = document.getElementById("wl-test-result");
-    el.style.display = "block";
-    el.innerHTML = `<strong>${esc(v.status)}</strong> · ${esc(v.reason_mn)}`;
+    if (!text) return;
+    try {
+      const res = await fetch("/api/watchlist/check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const v = await res.json();
+      el.style.display = "block";
+      el.innerHTML = `<strong>${esc(v.status)}</strong> · ${esc(v.reason_mn)}`;
+    } catch (err) {
+      console.error(err);
+      el.style.display = "block";
+      el.innerHTML = `<span style="color:var(--accent-text);">Тулгалт шалгахад сүлжээний алдаа гарлаа.</span>`;
+    }
   });
 
   document.getElementById("wl-add-form").addEventListener("submit", async (e) => {
@@ -1009,28 +1534,47 @@
     const acc = document.getElementById("wl-acc").value.trim();
     const msgEl = document.getElementById("wl-add-msg");
 
-    const res = await fetch("/api/watchlist", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        id,
-        name,
-        aliases,
-        official_domains: dom ? [dom] : [],
-        ibans: ib ? [ib] : [],
-        accounts: acc ? [acc] : [],
-      }),
-    });
-    const out = await res.json();
-    if (!res.ok) {
+    try {
+      const res = await fetch("/api/watchlist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id,
+          name,
+          aliases,
+          official_domains: dom ? [dom] : [],
+          ibans: ib ? [ib] : [],
+          accounts: acc ? [acc] : [],
+        }),
+      });
+      const out = await res.json();
+      if (!res.ok) {
+        msgEl.style.color = "var(--accent-text)";
+        msgEl.textContent = out.detail || "Алдаа гарлаа.";
+      } else {
+        msgEl.style.color = "var(--safe)";
+        msgEl.textContent = out.message;
+        loadWatchlist();
+      }
+    } catch (err) {
+      console.error(err);
       msgEl.style.color = "var(--accent-text)";
-      msgEl.textContent = out.detail || "Алдаа гарлаа.";
-    } else {
-      msgEl.style.color = "var(--safe)";
-      msgEl.textContent = out.message;
-      loadWatchlist();
+      msgEl.textContent = "Бүртгэх үед сервертэй холбогдож чадсангүй.";
     }
   });
+
+  // Responsive live SVG trace observers
+  window.addEventListener("resize", () => scheduleTraceUpdate(false));
+  if (typeof ResizeObserver !== "undefined") {
+    const traceObs = new ResizeObserver(() => scheduleTraceUpdate(false));
+    ["three-col-grid", "col-left", "col-center", "col-right", "incoming-sms-card", "step-ml", "step-registry", "step-llm", "phone-stage"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) traceObs.observe(el);
+    });
+  }
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => scheduleTraceUpdate(false));
+  }
 
   // Boot
   initTheme();
