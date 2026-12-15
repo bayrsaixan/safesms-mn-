@@ -1083,6 +1083,16 @@ body {
   color: var(--warn);
   white-space: nowrap;
 }
+.sample-result-chip.is-sample {
+  background: var(--surface-alt);
+  border-color: var(--border-strong);
+  color: var(--ink-muted);
+}
+.sample-result-chip.is-custom {
+  background: var(--blue-bg);
+  border-color: var(--blue-border);
+  color: var(--blue);
+}
 
 @keyframes smsCardSlideUp {
   0% {

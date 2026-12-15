@@ -221,7 +221,29 @@
     if (cardTimeEl) cardTimeEl.textContent = shortTime;
 
     const verifyBadge = document.getElementById("judge-verify-badge");
-    if (verifyBadge) verifyBadge.textContent = "✓ Verify.MN баталгаажсан";
+    const sampleChip = document.getElementById("judge-sample-chip");
+    if (state.mode === "live") {
+      if (verifyBadge) {
+        verifyBadge.style.display = "inline-flex";
+        verifyBadge.textContent = "✓ Verify.MN дамжуулалт";
+      }
+      if (sampleChip) sampleChip.style.display = "none";
+    } else {
+      if (verifyBadge) verifyBadge.style.display = "none";
+      if (sampleChip) {
+        sampleChip.style.display = "inline-flex";
+        sampleChip.classList.remove("is-sample", "is-custom");
+        if (session.sampleId === "custom") {
+          sampleChip.textContent = "Гараар оруулсан";
+          sampleChip.classList.add("is-custom");
+        } else if (session.isSampleResult) {
+          sampleChip.textContent = "Жишээ үр дүн";
+        } else {
+          sampleChip.textContent = "Жишээ сорил";
+          sampleChip.classList.add("is-sample");
+        }
+      }
+    }
 
     const prefixRow = document.getElementById("judge-prefix-row");
     const prefVal = document.getElementById("judge-prefix");
@@ -231,9 +253,6 @@
     } else if (prefixRow) {
       prefixRow.style.display = "none";
     }
-
-    const sampleChip = document.getElementById("judge-sample-chip");
-    sampleChip.style.display = session.isSampleResult ? "inline-flex" : "none";
 
     document.getElementById("judge-sms-text").innerHTML = formatRedactedHtml(session.redactedText);
 
@@ -423,7 +442,9 @@
 
     // STEP 3: LLM
     const llm = session.steps.llm || {};
-    llmSampleTag.style.display = llm.isSampleResult ? "inline-flex" : "none";
+    const rawLlmSrc = (llm.sourceLabel || "").trim();
+    const pillAlreadySaysSample = llm.status === "done" && /Жишээ үр дүн/i.test(rawLlmSrc);
+    llmSampleTag.style.display = llm.isSampleResult && !pillAlreadySaysSample ? "inline-flex" : "none";
 
     if (llm.status === "done" || llm.status === "skipped" || llm.status === "error") {
       const latTxt = llm.latencyMs > 0 ? `${llm.latencyMs} ms` : "0 ms";
@@ -439,8 +460,14 @@
       } else if (llm.status === "error") {
         setStepPill(llmPill, llmCard, "error", "Саатсан · Нөөц", "warn", "warn");
       } else {
-        const srcBadge = (llm.sourceLabel || "Дууссан").replace(/^Gemini\s*\(([^)]+)\)$/i, "Gemini · $1");
-        const llmTone = isTier2Escalation ? (citizenLvl === "danger" ? "danger" : "warn") : "info";
+        const srcBadge = (rawLlmSrc || "Дууссан").replace(/^Gemini\s*\(([^)]+)\)$/i, "Gemini · $1");
+        const llmTone = isTier2Escalation
+          ? citizenLvl === "danger"
+            ? "danger"
+            : "warn"
+          : pillAlreadySaysSample
+          ? "warn"
+          : "info";
         const llmVerdict = isTier2Escalation ? (citizenLvl === "danger" ? "danger" : "warn") : "";
         setStepPill(llmPill, llmCard, "done", srcBadge, llmTone, llmVerdict);
       }
