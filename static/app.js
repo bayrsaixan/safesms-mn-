@@ -112,7 +112,7 @@
       return;
     }
 
-    if (!state.verifyConfigured) {
+    if (!state.verifyConfigured || !state.rulePrefix) {
       badge.className = "conn-badge conn-warn";
       textEl.textContent = "Холболт тохируулаагүй";
       const aiSuffix = state.llmConfigured ? ` (Tier-2 AI: ${state.llmProvider} бэлэн)` : "";
@@ -133,7 +133,7 @@
 
     const prefLabel = state.rulePrefix ? `${state.rulePrefix}:` : "3-үсэгтэй угтвар";
     const llmLabel = state.llmConfigured ? state.llmProvider : "LLM нөөц тайлбар";
-    summaryEl.textContent = `Verify.MN Rule холбогдсон · Тусгай дугаар: ${state.shortCode} · Угтвар: ${prefLabel} · ${llmLabel}`;
+    summaryEl.textContent = `${active ? "Verify.MN SMS хүлээн авсан" : "Verify.MN тохиргоо оруулсан"} · Тусгай дугаар: ${state.shortCode} · Угтвар: ${prefLabel} · ${llmLabel}`;
   }
 
   // ===========================
@@ -197,9 +197,20 @@
       timeBadge.style.display = "none";
       reqBadge.style.display = "none";
       if (state.mode === "live") {
-        waitTitle.textContent = "Шинэ SMS хүлээж байна";
-        waitDesc.textContent =
-          "Гар утаснаас Verify.MN тусгай дугаар руу угтвартай SMS илгээгдэж сервер баталгаажуулахад энд автоматаар гарна.";
+        if (state.sseError) {
+          waitTitle.textContent = "Сервертэй холболт тасарсан";
+          waitDesc.textContent = "Дахин холбогдох хүртэл SMS илгээхгүй хүлээнэ үү.";
+        } else if (!state.sseConnected) {
+          waitTitle.textContent = "Сервертэй холбогдож байна";
+          waitDesc.textContent = "Холболт тогтсоны дараа SMS хүлээн авах төлөв харагдана.";
+        } else if (!state.verifyConfigured || !state.rulePrefix) {
+          waitTitle.textContent = "Verify.MN тохиргоо дутуу байна";
+          waitDesc.textContent = "Rule-ийн угтвар болон callback нууцыг серверт тохируулна уу. Одоогоор SMS илгээх хэрэггүй.";
+        } else {
+          const prefix = state.rulePrefix.replace(/:$/, "");
+          waitTitle.textContent = "Шинэ SMS хүлээж байна";
+          waitDesc.textContent = `${state.shortCode} дугаарт «${prefix}:» гэж эхлүүлээд шалгах мессежээ илгээнэ үү. Операторын төлбөртэй.`;
+        }
       } else {
         waitTitle.textContent = "Дээрх 16 жишээ сорилоос сонгох эсвэл SMS бичнэ үү";
         waitDesc.textContent = "Жишээ горимд данс зөрүү, баталгаажаагүй линк, эсвэл энгийн санамжийг интернетгүй ч шалгаж болно.";
@@ -1109,6 +1120,7 @@
       state.sseConnected = false;
       state.sseError = true;
       updateConnectionBadge();
+      if (state.mode === "live" && !state.liveSession) renderLeftColumn(null);
     };
 
     es.addEventListener("status", (e) => {
