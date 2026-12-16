@@ -1,9 +1,6 @@
 <!DOCTYPE html>
 <html lang="mn">
 <head>
-  <style>
-    html[data-public-demo] :is(#mode-live-btn, #btn-open-research, #live-subbar) { display: none !important; }
-  </style>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SafeSMS-MN · Үүрэн холбооны операторт санал болгох туршилт</title>
@@ -167,8 +164,8 @@
         <!-- Empty waiting screen -->
         <div id="judge-waiting-state" class="waiting-box">
           <div class="waiting-pulse" aria-hidden="true"></div>
-          <p id="judge-waiting-title" class="waiting-title">Сервертэй холбогдож байна</p>
-          <p id="judge-waiting-desc" class="waiting-desc">Verify.MN тохиргоог шалгаж байна.</p>
+          <p id="judge-waiting-title" class="waiting-title">Шинэ SMS хүлээж байна</p>
+          <p id="judge-waiting-desc" class="waiting-desc">Гар утаснаас Verify.MN тусгай дугаар руу угтвартай SMS илгээгдэж сервер баталгаажуулахад энд автоматаар гарна.</p>
         </div>
 
         <!-- Active incoming SMS card (masked PII, all words preserved) -->
@@ -517,6 +514,6 @@
     </div>
   </div>
 
-  <script src="/static/app.js?v=18"></script>
+  <script src="/static/app.js?v=16"></script>
 </body>
 </html>
