@@ -1616,7 +1616,12 @@
 
   // Boot
   initTheme();
-  renderAll();
+  if (document.documentElement.dataset.publicDemo) {
+    document.getElementById("mode-sample-btn").textContent = "SMS шалгах";
+    switchMode("sample");
+  } else {
+    renderAll();
+    connectSSE();
+  }
   preloadSamples();
-  connectSSE();
 })();
