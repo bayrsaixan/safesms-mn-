@@ -193,6 +193,18 @@ def run_all_tests() -> None:
         assert c_no_sig == 401 and c_bad_sig == 401 and c_old_ts == 401
         print("PASS [2/8] Verify.MN HMAC-SHA256 & 5-min timestamp security rejected invalid requests (401)")
 
+        for i, (incoming, expected) in enumerate([
+            ("Сайн байна уу".encode("utf-8").decode("latin-1"), "Сайн байна уу"),
+            ("Өө Үү 100₮ 🙂".encode("utf-8").decode("latin-1"), "Өө Үү 100₮ 🙂"),
+            ("Өдрийн мэнд 🙂", "Өдрийн мэнд 🙂"),
+            ("MAÑANA", "MAÑANA"),
+        ]):
+            rid = f"encoding_{i}"
+            code, _ = _send_callback(u2, secret, rid, env_live["VERIFY_RULE_PREFIX"] + ":" + incoming)
+            assert code == 200
+            assert _wait_complete(u2, rid)["redactedText"] == expected
+        print("PASS Verify.MN Cyrillic recovery and unchanged Unicode")
+
         # Check 3: Acceptance Test A (judge custom phrase + prefix strip + PII redaction + SSE order)
         t0 = time.perf_counter()
         c_a, b_a = _send_callback(

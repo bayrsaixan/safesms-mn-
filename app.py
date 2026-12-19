@@ -827,6 +827,17 @@ async def sse_events(request: Request) -> StreamingResponse:
     )
 
 
+def _repair_verify_text(text: str) -> str:
+    """Recover UTF-8 Cyrillic delivered as Latin-1 without guessing on invalid bytes."""
+    if not any(marker in text for marker in ("Ð", "Ñ", "Ò", "Ó")):
+        return text
+    try:
+        decoded = text.encode("latin-1").decode("utf-8")
+    except UnicodeError:
+        return text
+    return decoded if re.search(r"[\u0400-\u04ff]", decoded) else text
+
+
 async def _handle_verify_callback(
     request: Request,
     requestId: str = "",
@@ -843,7 +854,7 @@ async def _handle_verify_callback(
         return PlainTextResponse("Unauthorized", status_code=401)
 
     req_id = (requestId or "").strip()
-    raw_text = text or ""
+    raw_text = _repair_verify_text(text or "")
     if not req_id or not raw_text.strip():
         return PlainTextResponse("Bad Request: requestId болон text шаардлагатай", status_code=400)
 
