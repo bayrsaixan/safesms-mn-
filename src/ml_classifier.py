@@ -175,14 +175,14 @@ class SafeSMSClassifier:
             return max(LABELS, key=lambda c: probs.get(c, 0.0))
         p_safe = probs.get("SAFE_NOTICE", 0.0)
         p_scam = probs.get("SCAM_RISK", 0.0)
-        if p_scam >= self.tau_high and p_safe < 0.72:
+        if p_scam >= self.tau_high:
             return "SCAM_RISK"
-        if p_safe >= self.safe_notice_floor and p_scam < self.tau_high:
+        if p_safe >= self.safe_notice_floor:
             return "SAFE_NOTICE"
-        # Хоёр босгоны хооронд бол SCAM_RISK руу яаран андуурал хийлгүй 2-р шат руу явуулах бусад хамгийн өндөр магадлалыг авна
+        # τ_high хүрээгүй үед SCAM_RISK руу яаран андуурал хийлгүй бусад хамгийн өндөр магадлалыг авна
         non_scam_best = max((c for c in LABELS if c != "SCAM_RISK"), key=lambda c: probs.get(c, 0.0))
-        if p_scam >= max(probs.values()) and p_scam >= self.tau_low:
-            return "SCAM_RISK" if p_scam >= self.tau_high else non_scam_best
+        if p_scam >= max(probs.values()):
+            return non_scam_best
         return max(LABELS, key=lambda c: probs.get(c, 0.0))
 
     def predict_one(self, raw_text: str, ext: Optional[EntityExtraction] = None) -> MLPrediction:

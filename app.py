@@ -5,20 +5,23 @@ import copy
 import hashlib
 import hmac
 import json
+import logging
 import os
 import re
 import sys
+import threading
 import time
 import uuid
-from collections import OrderedDict
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Deque, Dict, List, Optional, Set, Tuple
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 if str(PROJECT_ROOT) not in sys.path:
@@ -31,9 +34,11 @@ from src.projector_redactor import (
     build_registry_display,
     extract_rule_signals,
     mask_sender_for_projector,
+    redact_sms_for_llm,
     redact_sms_for_projector,
     strip_service_prefix,
 )
+from src.registry_checker import is_valid_official_domain
 from src.schema import SMSRequest
 
 STATIC_DIR = PROJECT_ROOT / "static"
@@ -284,20 +289,199 @@ app = FastAPI(
 )
 
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
-if DESIGN_DIR.exists():
+if DESIGN_DIR.exists() and os.environ.get("SAFESMS_EXPOSE_DESIGN") == "1":
     app.mount("/design", StaticFiles(directory=str(DESIGN_DIR)), name="design")
+
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault(
+        "Content-Security-Policy",
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+        "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; "
+        "base-uri 'self'; form-action 'self'",
+    )
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    response.headers.setdefault("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
+    return response
+
+
+logger = logging.getLogger("safesms.app")
+
+
+class _CallbackQueryScrubFilter(logging.Filter):
+    """Uvicorn access логт /api/verify/callback болон /sms/callback-ийн query PII бичигдэхээс сэргийлнэ."""
+
+    _CB_QUERY_RE = re.compile(r"((?:/api/verify/callback|/sms/callback)\?)[^\s\"']+")
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        try:
+            if isinstance(record.args, tuple) and record.args:
+                scrubbed = []
+                for a in record.args:
+                    if isinstance(a, str):
+                        scrubbed.append(self._CB_QUERY_RE.sub(r"\1[REDACTED]", a))
+                    else:
+                        scrubbed.append(a)
+                record.args = tuple(scrubbed)
+            elif isinstance(record.msg, str) and "?" in record.msg:
+                record.msg = self._CB_QUERY_RE.sub(r"\1[REDACTED]", record.msg)
+        except Exception:
+            pass
+        return True
+
+
+logging.getLogger("uvicorn.access").addFilter(_CallbackQueryScrubFilter())
+
+SERVER_BOOT_ID: str = uuid.uuid4().hex[:12]
+MAX_SSE_SUBSCRIBERS: int = 100
+MAX_REPLAY_ENTRIES: int = 50000
+REPLAY_WINDOW_S: float = 300.0
+FUTURE_SKEW_MAX_S: float = 60.0
+_SSE_CLOSE_EVENT = {"event": "_close", "data": {}}
 
 _pipeline: Optional[SafeSMSPipeline] = None
 _soc_logs: List[Dict[str, Any]] = []
 _inspections: Dict[str, Dict[str, Any]] = {}
-_processed_request_ids: "OrderedDict[str, bool]" = OrderedDict()
+_inspection_ts: Dict[str, float] = {}
+_processed_request_ids: Dict[str, float] = {}
 _latest_live_request_id: Optional[str] = None
 _sequence_counter: int = 0
+_sse_event_counter: int = 0
 _subscribers: Set[asyncio.Queue] = set()
+_background_tasks: Set[asyncio.Task] = set()
 _state_lock: Optional[asyncio.Lock] = None
+_state_rlock = threading.RLock()
+_llm_executor = ThreadPoolExecutor(max_workers=8, thread_name_prefix="safesms-llm")
 _sample_offline_cache: Optional[List[Dict[str, Any]]] = None
 
-_SIG_RE = re.compile(r"^t=(\d+),s=([0-9a-f]{64})$")
+_SIG_RE = re.compile(r"^t=(\d{10,12}),s=([0-9a-f]{64})$")
+
+
+class _SlidingWindowRateLimiter:
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._buckets: Dict[Tuple[str, str], Deque[float]] = {}
+
+    def allow(self, bucket: str, client_key: str, limit_per_min: int) -> bool:
+        if limit_per_min <= 0:
+            return True
+        now = time.monotonic()
+        cutoff = now - 60.0
+        key = (bucket, client_key)
+        with self._lock:
+            dq = self._buckets.get(key)
+            if dq is None:
+                if len(self._buckets) > 4096:
+                    # Хэт олон IP хуримтлагдвал хоосон/хуучин bucket-ийг цэвэрлэнэ
+                    stale = [k for k, v in self._buckets.items() if not v or v[-1] < cutoff]
+                    for k in stale:
+                        self._buckets.pop(k, None)
+                dq = deque()
+                self._buckets[key] = dq
+            while dq and dq[0] < cutoff:
+                dq.popleft()
+            if len(dq) >= limit_per_min:
+                return False
+            dq.append(now)
+            return True
+
+    def reset(self) -> None:
+        with self._lock:
+            self._buckets.clear()
+
+
+_rate_limiter = _SlidingWindowRateLimiter()
+
+
+def _client_ip(request: Request) -> str:
+    return (request.client.host if request.client else "unknown") or "unknown"
+
+
+def _is_loopback_request(request: Request) -> bool:
+    host = _client_ip(request)
+    return host in ("127.0.0.1", "::1", "localhost", "testclient")
+
+
+def _extract_admin_token(request: Request) -> str:
+    hdr = (request.headers.get("x-admin-token") or "").strip()
+    if hdr:
+        return hdr
+    auth = (request.headers.get("authorization") or "").strip()
+    if auth.lower().startswith("bearer "):
+        return auth[7:].strip()
+    return ""
+
+
+def _require_admin_write(request: Request) -> None:
+    """Бүртгэл өөрчлөх зэрэг бичилтийн үйлдэлд заавал SAFESMS_ADMIN_TOKEN шаардана."""
+    expected = (os.environ.get("SAFESMS_ADMIN_TOKEN") or "").strip()
+    if not expected:
+        raise HTTPException(status_code=403, detail="Админ эрх тохируулаагүй тул бичилтийн үйлдэл хаалттай байна.")
+    provided = _extract_admin_token(request)
+    if not provided or not hmac.compare_digest(expected, provided):
+        raise HTTPException(status_code=401, detail="Админ баталгаажуулалт амжилтгүй боллоо.")
+
+
+def _require_admin_if_configured(request: Request) -> None:
+    """SAFESMS_ADMIN_TOKEN тохируулсан үед заавал токен шаардана (масклагдсан демо лог харахад ашиглана)."""
+    expected = (os.environ.get("SAFESMS_ADMIN_TOKEN") or "").strip()
+    if expected:
+        provided = _extract_admin_token(request)
+        if not provided or not hmac.compare_digest(expected, provided):
+            raise HTTPException(status_code=401, detail="Админ баталгаажуулалт шаардлагатай.")
+
+
+def _require_admin_or_loopback(request: Request) -> None:
+    """Хэрэв SAFESMS_ADMIN_TOKEN тохируулсан бол бүх хүсэлтэд токен шаардана; үгүй бол зөвхөн localhost-оос зөвшөөрнө."""
+    expected = (os.environ.get("SAFESMS_ADMIN_TOKEN") or "").strip()
+    if expected:
+        provided = _extract_admin_token(request)
+        if not provided or not hmac.compare_digest(expected, provided):
+            raise HTTPException(status_code=401, detail="Админ баталгаажуулалт шаардлагатай.")
+        return
+    if not _is_loopback_request(request):
+        raise HTTPException(status_code=403, detail="Зөвхөн дотоод сүлжээнээс эсвэл админ эрхээр хандах боломжтой.")
+
+
+def _enforce_rate_limit(request: Request, bucket: str, env_key: str, default_limit: int) -> None:
+    try:
+        limit = int(os.environ.get(env_key, str(default_limit)) or default_limit)
+    except ValueError:
+        limit = default_limit
+    if not _rate_limiter.allow(bucket, _client_ip(request), limit):
+        raise HTTPException(status_code=429, detail="Хүсэлтийн хязгаар хэтэрлээ. Түр хүлээгээд дахин оролдоно уу.")
+
+
+def _get_session_ttl_s() -> float:
+    try:
+        return max(1.0, float(os.environ.get("SAFESMS_SESSION_TTL_S", "300") or 300))
+    except ValueError:
+        return 300.0
+
+
+def _prune_expired_memory(now_ts: Optional[float] = None) -> None:
+    """Zero Retention зарчмын дагуу TTL хугацаа дууссан санах ойн сесс, лог болон replay бичлэгийг цэвэрлэнэ."""
+    curr = time.time() if now_ts is None else now_ts
+    ttl_s = _get_session_ttl_s()
+    with _state_rlock:
+        global _latest_live_request_id
+        expired_ids = [rid for rid, ts in list(_inspection_ts.items()) if curr - ts > ttl_s]
+        for rid in expired_ids:
+            _inspection_ts.pop(rid, None)
+            _inspections.pop(rid, None)
+            if _latest_live_request_id == rid:
+                _latest_live_request_id = None
+
+        if _soc_logs:
+            _soc_logs[:] = [entry for entry in _soc_logs if curr - float(entry.get("_ts", curr)) <= ttl_s]
+
+        expired_replays = [rid for rid, ts in list(_processed_request_ids.items()) if curr - ts > REPLAY_WINDOW_S]
+        for rid in expired_replays:
+            _processed_request_ids.pop(rid, None)
 
 
 def _get_lock() -> asyncio.Lock:
@@ -309,9 +493,10 @@ def _get_lock() -> asyncio.Lock:
 
 def _get_pipeline() -> SafeSMSPipeline:
     global _pipeline
-    if _pipeline is None:
-        _pipeline = SafeSMSPipeline()
-    return _pipeline
+    with _state_rlock:
+        if _pipeline is None:
+            _pipeline = SafeSMSPipeline()
+        return _pipeline
 
 
 def _get_verify_secrets() -> List[str]:
@@ -334,8 +519,13 @@ def verify_callback_request(request: Request, secrets: List[str], now_ts: Option
     if not m:
         return False
     t_str, sig_hex = m.group(1), m.group(2)
+    try:
+        ts_val = int(t_str)
+    except ValueError:
+        return False
     curr = time.time() if now_ts is None else now_ts
-    if abs(curr - int(t_str)) > 300:
+    # Хуучирсан (>300s) эсвэл ирээдүй рүү хэт түрүүлсэн (>60s) timestamp-ийг няцаана
+    if (curr - ts_val) > REPLAY_WINDOW_S or (ts_val - curr) > FUTURE_SKEW_MAX_S:
         return False
 
     raw_path = request.scope.get("raw_path")
@@ -361,7 +551,11 @@ def verify_callback_request(request: Request, secrets: List[str], now_ts: Option
 async def _broadcast_event(event_name: str, payload: Dict[str, Any]) -> None:
     if not _subscribers:
         return
-    msg = {"event": event_name, "data": copy.deepcopy(payload)}
+    global _sse_event_counter
+    _sse_event_counter += 1
+    with _state_rlock:
+        payload_copy = copy.deepcopy(payload)
+    msg = {"id": f"{SERVER_BOOT_ID}-{_sse_event_counter}", "event": event_name, "data": payload_copy}
     dead: List[asyncio.Queue] = []
     for q in list(_subscribers):
         try:
@@ -370,6 +564,15 @@ async def _broadcast_event(event_name: str, payload: Dict[str, Any]) -> None:
             dead.append(q)
     for q in dead:
         _subscribers.discard(q)
+        # Дүүрсэн subscriber-ийн урсгалыг цэвэр хааж клиент автоматаар дахин холбогдох нөхцөл бүрдүүлнэ
+        try:
+            q.get_nowait()
+        except asyncio.QueueEmpty:
+            pass
+        try:
+            q.put_nowait(_SSE_CLOSE_EVENT)
+        except asyncio.QueueFull:
+            pass
 
 
 def _record_log(
@@ -385,23 +588,26 @@ def _record_log(
     total_latency_ms: float,
 ) -> None:
     now = datetime.now(UB_TZ).strftime("%H:%M:%S")
-    _soc_logs.insert(
-        0,
-        {
-            "timestamp": now,
-            "channel": req_channel,
-            "sender": req_sender,
-            "text_preview": redacted_preview if len(redacted_preview) <= 95 else redacted_preview[:92] + "...",
-            "predicted_label": ml_label,
-            "final_action": final_action,
-            "registry_status": reg_status,
-            "scam_score": scam_score,
-            "tier2_called": tier2_called,
-            "prompt_injection": prompt_injection,
-            "latency_ms": total_latency_ms,
-        },
-    )
-    del _soc_logs[80:]
+    now_epoch = time.time()
+    with _state_rlock:
+        _soc_logs.insert(
+            0,
+            {
+                "_ts": now_epoch,
+                "timestamp": now,
+                "channel": req_channel,
+                "sender": req_sender,
+                "text_preview": redacted_preview if len(redacted_preview) <= 95 else redacted_preview[:92] + "...",
+                "predicted_label": ml_label,
+                "final_action": final_action,
+                "registry_status": reg_status,
+                "scam_score": scam_score,
+                "tier2_called": tier2_called,
+                "prompt_injection": prompt_injection,
+                "latency_ms": total_latency_ms,
+            },
+        )
+        del _soc_logs[80:]
 
 
 def _build_initial_session(
@@ -421,6 +627,7 @@ def _build_initial_session(
     ts_display = received_at.strip() or datetime.now(UB_TZ).strftime("%Y-%m-%d %H:%M:%S")
 
     session = {
+        "bootId": SERVER_BOOT_ID,
         "requestId": request_id,
         "sequenceNo": sequence_no,
         "mode": mode,
@@ -534,7 +741,7 @@ def _run_llm_step(
         "explanationMn": llm_out["explanation_mn"],
         "isSampleResult": llm_out["is_sample_result"],
         "promptInjectionBlocked": llm_out["prompt_injection_blocked"],
-        "xmlEscapedPreview": f"<sms_data>{escape_xml_for_llm(redacted_text)}</sms_data>",
+        "xmlEscapedPreview": f"<sms_data>{escape_xml_for_llm(redact_sms_for_llm(clean_body, ext=ext))}</sms_data>",
         "latencyMs": llm_out["latency_ms"],
     }
     citizen_card = {
@@ -567,75 +774,112 @@ async def _process_inspection_async(
     # Callback хариу 200 OK болон sms_received эвентийг түрүүлж хүргэнэ
     await asyncio.sleep(0.01)
 
-    session = _inspections.get(request_id)
-    if session is None:
-        return
+    with _state_rlock:
+        session = _inspections.get(request_id)
+        if session is None:
+            return
+        redacted_text_val = session["redactedText"]
+        sender_display_val = session["senderDisplay"]
 
-    # Алхам 1: ML ангилал
-    ext, ml_pred, ml_step = await asyncio.to_thread(_run_ml_step, clean_body)
-    session["steps"]["ml"] = ml_step
-    session["steps"]["registry"] = {"status": "running", "statusLabel": "Ажиллаж байна"}
-    session["stage"] = "ml_done"
-    await _broadcast_event("step_update", session)
-    await asyncio.sleep(0.01)
+    try:
+        # Алхам 1: ML ангилал
+        ext, ml_pred, ml_step = await asyncio.to_thread(_run_ml_step, clean_body)
+        with _state_rlock:
+            session["steps"]["ml"] = ml_step
+            session["steps"]["registry"] = {"status": "running", "statusLabel": "Ажиллаж байна"}
+            session["stage"] = "ml_done"
+        await _broadcast_event("step_update", session)
+        await asyncio.sleep(0.01)
 
-    # Алхам 2: Бүртгэлийн тулгалт (бүтэн утгаар харьцуулна)
-    reg_verdict, reg_step = await asyncio.to_thread(_run_registry_step, clean_body, ext)
-    reg_clean = _strip_internal(reg_step)
-    session["steps"]["registry"] = reg_clean
-    will_skip_llm = (
-        reg_step["_raw_disp"].get("ui_code") == "NOTHING_TO_COMPARE"
-        and ml_pred.predicted_label in ("SAFE_NOTICE", "NORMAL")
-        and not ml_pred.routing_to_tier2
-        and not ext.has_prompt_injection_pattern
-        and not ext.urls
-        and not simulate_error
-        and not simulate_delay_ms
-    )
-    session["steps"]["llm"] = (
-        {"status": "waiting", "statusLabel": "Хүлээж байна"}
-        if will_skip_llm
-        else {"status": "running", "statusLabel": "Ажиллаж байна"}
-    )
-    session["stage"] = "registry_done"
-    await _broadcast_event("step_update", session)
-    await asyncio.sleep(0.01)
+        # Алхам 2: Бүртгэлийн тулгалт (бүтэн утгаар харьцуулж, зөвхөн дэлгэц дээр далдална)
+        reg_verdict, reg_step = await asyncio.to_thread(_run_registry_step, clean_body, ext)
+        reg_clean = _strip_internal(reg_step)
+        will_skip_llm = (
+            reg_step["_raw_disp"].get("ui_code") == "NOTHING_TO_COMPARE"
+            and ml_pred.predicted_label in ("SAFE_NOTICE", "NORMAL")
+            and not ml_pred.routing_to_tier2
+            and not ext.has_prompt_injection_pattern
+            and not ext.urls
+            and not simulate_error
+            and not simulate_delay_ms
+        )
+        with _state_rlock:
+            session["steps"]["registry"] = reg_clean
+            session["steps"]["llm"] = (
+                {"status": "waiting", "statusLabel": "Хүлээж байна"}
+                if will_skip_llm
+                else {"status": "running", "statusLabel": "Ажиллаж байна"}
+            )
+            session["stage"] = "registry_done"
+        await _broadcast_event("step_update", session)
+        await asyncio.sleep(0.01)
 
-    # Алхам 3: LLM тайлбар ба иргэний утасны мэдэгдэл
-    llm_step, citizen_card = await asyncio.to_thread(
-        _run_llm_step,
-        clean_body,
-        session["redactedText"],
-        ext,
-        ml_pred,
-        ml_step,
-        reg_verdict,
-        reg_step,
-        allow_sample_prebaked,
-        simulate_delay_ms,
-        simulate_error,
-    )
-    total_ms = round((time.perf_counter() - t_total) * 1000.0, 2)
-    session["steps"]["llm"] = llm_step
-    session["citizen"] = citizen_card
-    session["isSampleResult"] = bool(llm_step.get("isSampleResult", False))
-    session["stage"] = "complete"
-    session["totalLatencyMs"] = total_ms
-    await _broadcast_event("inspection_complete", session)
+        # Алхам 3: LLM тайлбар ба иргэний утасны мэдэгдэл (тусдаа bulkhead executor дээр Tier-1-ийг саатуулахгүй)
+        loop = asyncio.get_running_loop()
+        llm_step, citizen_card = await loop.run_in_executor(
+            _llm_executor,
+            _run_llm_step,
+            clean_body,
+            redacted_text_val,
+            ext,
+            ml_pred,
+            ml_step,
+            reg_verdict,
+            reg_step,
+            allow_sample_prebaked,
+            simulate_delay_ms,
+            simulate_error,
+        )
+        total_ms = round((time.perf_counter() - t_total) * 1000.0, 2)
+        with _state_rlock:
+            session["steps"]["llm"] = llm_step
+            session["citizen"] = citizen_card
+            session["isSampleResult"] = bool(llm_step.get("isSampleResult", False))
+            session["stage"] = "complete"
+            session["totalLatencyMs"] = total_ms
+        await _broadcast_event("inspection_complete", session)
 
-    final_act = "WARNING_SMS" if citizen_card["level"] == "danger" else ("SHADOW_LOG" if citizen_card["level"] == "caution" else "SAFE")
-    _record_log(
-        req_channel=channel,
-        req_sender=session["senderDisplay"],
-        redacted_preview=session["redactedText"],
-        ml_label=ml_pred.predicted_label,
-        reg_status=reg_clean["verdictMn"],
-        scam_score=ml_pred.scam_score,
-        tier2_called=bool(llm_step["called"]),
-        prompt_injection=bool(llm_step["promptInjectionBlocked"]),
-        final_action=final_act,
-        total_latency_ms=total_ms,
-    )
+        final_act = "WARNING_SMS" if citizen_card["level"] == "danger" else ("SHADOW_LOG" if citizen_card["level"] == "caution" else "SAFE")
+        _record_log(
+            req_channel=channel,
+            req_sender=sender_display_val,
+            redacted_preview=redacted_text_val,
+            ml_label=ml_pred.predicted_label,
+            reg_status=reg_clean["verdictMn"],
+            scam_score=ml_pred.scam_score,
+            tier2_called=bool(llm_step["called"]),
+            prompt_injection=bool(llm_step["promptInjectionBlocked"]),
+            final_action=final_act,
+            total_latency_ms=total_ms,
+        )
+    except Exception as exc:
+        logger.error("Async inspection failed requestId=%s err=%s", request_id, type(exc).__name__)
+        total_ms = round((time.perf_counter() - t_total) * 1000.0, 2)
+        with _state_rlock:
+            session["steps"]["llm"] = {
+                "status": "error",
+                "statusLabel": "Алдаа гарсан",
+                "called": False,
+                "source": "internal_error",
+                "sourceLabel": "Системийн саатал",
+                "explanationMn": "Шалгалтын явцад түр саатал гарлаа. Зурвасыг бие даасан сувгаар нягтална уу.",
+                "isSampleResult": False,
+                "promptInjectionBlocked": False,
+                "xmlEscapedPreview": "",
+                "latencyMs": total_ms,
+            }
+            session["citizen"] = {
+                "level": "caution",
+                "headlineMn": "Шалгалт түр саатлаа",
+                "explanationMn": "Системийн түр саатлын улмаас шинжилгээ бүрэн дуусаагүй тул шилжүүлэг хийхээсээ өмнө нягтална уу.",
+                "nokiaShortMn": "САНАМЖ: Шалгалт саатлаа. Албан сувгаар лавла.",
+                "isSampleResult": False,
+                "registryVerdictMn": "Түр саатсан",
+                "mlLabel": "NORMAL",
+            }
+            session["stage"] = "complete"
+            session["totalLatencyMs"] = total_ms
+        await _broadcast_event("inspection_complete", session)
 
 
 def _build_staged_snapshots_sync(
@@ -714,9 +958,12 @@ def _get_offline_samples() -> List[Dict[str, Any]]:
 
 
 def _build_status_payload() -> Dict[str, Any]:
+    _prune_expired_memory()
     llm_ok, llm_prov = is_live_llm_configured()
-    latest = copy.deepcopy(_inspections[_latest_live_request_id]) if _latest_live_request_id in _inspections else None
+    with _state_rlock:
+        latest = copy.deepcopy(_inspections[_latest_live_request_id]) if _latest_live_request_id in _inspections else None
     return {
+        "boot_id": SERVER_BOOT_ID,
         "verify_configured": bool(_get_verify_secrets()),
         "short_code": os.environ.get("VERIFY_SHORT_CODE", "144773"),
         "rule_prefix": os.environ.get("VERIFY_RULE_PREFIX", ""),
@@ -727,24 +974,53 @@ def _build_status_payload() -> Dict[str, Any]:
 
 
 class WatchlistCreateRequest(BaseModel):
-    id: str = Field(..., min_length=2, max_length=32)
+    id: str = Field(..., min_length=2, max_length=32, pattern=r"^[A-Za-z0-9_-]{2,32}$")
     name: str = Field(..., min_length=2, max_length=120)
-    category: str = "Бусад"
-    aliases: List[str] = Field(default_factory=list)
-    ibans: List[str] = Field(default_factory=list)
-    accounts: List[str] = Field(default_factory=list)
-    official_domains: List[str] = Field(default_factory=list)
+    category: str = Field(default="Бусад", max_length=64)
+    aliases: List[str] = Field(default_factory=list, max_length=20)
+    ibans: List[str] = Field(default_factory=list, max_length=10)
+    accounts: List[str] = Field(default_factory=list, max_length=10)
+    official_domains: List[str] = Field(default_factory=list, max_length=10)
     allows_direct_account_sms: bool = True
-    note: str = ""
+    note: str = Field(default="", max_length=240)
+
+    @field_validator("name")
+    @classmethod
+    def name_not_blank(cls, v: str) -> str:
+        if not (v or "").strip():
+            raise ValueError("Байгууллагын нэр хоосон байж болохгүй")
+        return v
+
+    @field_validator("aliases", "ibans", "accounts", "official_domains")
+    @classmethod
+    def items_length_bounded(cls, items: List[str]) -> List[str]:
+        for item in items:
+            if len(str(item)) > 120:
+                raise ValueError("Жагсаалтын элемент хэт урт байна (<=120)")
+        return items
 
 
 class WatchlistCheckRequest(BaseModel):
     text: str = Field(..., min_length=1, max_length=1000)
 
+    @field_validator("text")
+    @classmethod
+    def text_not_blank(cls, v: str) -> str:
+        if not (v or "").strip():
+            raise ValueError("Зурвасын текст хоосон байж болохгүй")
+        return v
+
 
 class CustomSampleRequest(BaseModel):
     text: str = Field(..., min_length=1, max_length=1000)
     sender: str = Field(default="+976 8800-1234", max_length=64)
+
+    @field_validator("text")
+    @classmethod
+    def text_not_blank(cls, v: str) -> str:
+        if not (v or "").strip():
+            raise ValueError("Зурвасын текст хоосон байж болохгүй")
+        return v
 
 
 _shutting_down = False
@@ -767,6 +1043,7 @@ def on_shutdown() -> None:
             q.put_nowait({"event": "shutdown", "data": {}})
         except asyncio.QueueFull:
             pass
+    _llm_executor.shutdown(wait=False, cancel_futures=True)
 
 
 @app.get("/")
@@ -776,11 +1053,15 @@ def serve_index() -> FileResponse:
 
 @app.get("/api/health")
 def health() -> Dict[str, Any]:
+    _prune_expired_memory()
+    with _state_rlock:
+        logs_cnt = len(_soc_logs)
     return {
         "status": "ok",
+        "boot_id": SERVER_BOOT_ID,
         "model": "safesms_stage3",
         "verify_configured": bool(_get_verify_secrets()),
-        "logs_count": len(_soc_logs),
+        "logs_count": logs_cnt,
     }
 
 
@@ -791,22 +1072,26 @@ def get_status() -> Dict[str, Any]:
 
 @app.get("/api/events")
 async def sse_events(request: Request) -> StreamingResponse:
+    if len(_subscribers) >= MAX_SSE_SUBSCRIBERS:
+        raise HTTPException(status_code=503, detail="Шууд урсгалын холболтын дээд хязгаар дүүрсэн байна.")
     queue: asyncio.Queue = asyncio.Queue(maxsize=100)
     _subscribers.add(queue)
 
     async def event_stream():
         try:
             init_payload = json.dumps(_build_status_payload(), ensure_ascii=False)
-            yield f"event: status\ndata: {init_payload}\n\n"
+            yield f"retry: 3000\nid: {SERVER_BOOT_ID}-0\nevent: status\ndata: {init_payload}\n\n"
             ticks = 0
             while not _shutting_down:
                 if await request.is_disconnected():
                     break
                 try:
                     item = await asyncio.wait_for(queue.get(), timeout=1.0)
-                    if item.get("event") == "shutdown":
+                    ev_name = item.get("event")
+                    if ev_name in ("shutdown", "_close"):
                         break
-                    yield f"event: {item['event']}\ndata: {json.dumps(item['data'], ensure_ascii=False)}\n\n"
+                    ev_id = item.get("id") or f"{SERVER_BOOT_ID}-ev"
+                    yield f"id: {ev_id}\nevent: {ev_name}\ndata: {json.dumps(item['data'], ensure_ascii=False)}\n\n"
                     ticks = 0
                 except asyncio.TimeoutError:
                     ticks += 1
@@ -828,14 +1113,17 @@ async def sse_events(request: Request) -> StreamingResponse:
 
 
 def _repair_verify_text(text: str) -> str:
-    """Recover UTF-8 Cyrillic delivered as Latin-1 without guessing on invalid bytes."""
+    """Recover UTF-8 Cyrillic delivered as Latin-1 or CP1252 without guessing on invalid bytes."""
     if not any(marker in text for marker in ("Ð", "Ñ", "Ò", "Ó")):
         return text
-    try:
-        decoded = text.encode("latin-1").decode("utf-8")
-    except UnicodeError:
-        return text
-    return decoded if re.search(r"[\u0400-\u04ff]", decoded) else text
+    for enc in ("latin-1", "cp1252"):
+        try:
+            decoded = text.encode(enc).decode("utf-8")
+        except UnicodeError:
+            continue
+        if re.search(r"[\u0400-\u04ff]", decoded):
+            return decoded
+    return text
 
 
 async def _handle_verify_callback(
@@ -848,19 +1136,27 @@ async def _handle_verify_callback(
 ):
     secrets = _get_verify_secrets()
     if not secrets:
-        return JSONResponse({"detail": "VERIFY_CALLBACK_SECRET тохируулаагүй"}, status_code=503)
+        logger.warning("Verify callback rejected status=503 reason=unconfigured")
+        return JSONResponse({"detail": "Callback баталгаажуулалт тохируулаагүй байна."}, status_code=503)
 
     if not verify_callback_request(request, secrets):
-        return PlainTextResponse("Unauthorized", status_code=401)
+        logger.warning("Verify callback rejected status=401 requestId=%s text_len=%d", (requestId or "")[:32], len(text or ""))
+        return JSONResponse({"detail": "Unauthorized"}, status_code=401)
+
+    _enforce_rate_limit(request, "verify_callback", "SAFESMS_RATE_LIMIT_CALLBACK_PER_MIN", 120)
 
     req_id = (requestId or "").strip()
     raw_text = _repair_verify_text(text or "")
     if not req_id or not raw_text.strip():
-        return PlainTextResponse("Bad Request: requestId болон text шаардлагатай", status_code=400)
+        logger.warning("Verify callback rejected status=400 reason=empty requestId=%s text_len=%d", req_id[:32], len(raw_text))
+        return JSONResponse({"detail": "Bad Request: requestId болон text шаардлагатай"}, status_code=400)
+    if len(req_id) > 128 or len(raw_text) > 2000 or len(phone or "") > 32 or len(ruleId or "") > 64 or len(receivedAt or "") > 64:
+        logger.warning("Verify callback rejected status=400 reason=too_long requestId=%s text_len=%d", req_id[:32], len(raw_text))
+        return JSONResponse({"detail": "Bad Request: оролтын урт зөвшөөрөгдөх хязгаараас хэтэрсэн"}, status_code=400)
 
     sim_delay = 0
     sim_err = False
-    if os.environ.get("SAFESMS_ALLOW_TEST_HEADERS") == "1":
+    if os.environ.get("SAFESMS_ALLOW_TEST_HEADERS") == "1" and _is_loopback_request(request):
         try:
             sim_delay = max(0, min(5000, int(request.headers.get("x-safesms-test-delay-ms", "0") or 0)))
         except ValueError:
@@ -869,35 +1165,46 @@ async def _handle_verify_callback(
 
     lock = _get_lock()
     async with lock:
+        now_epoch = time.time()
+        _prune_expired_memory(now_epoch)
+
         if req_id in _processed_request_ids:
             # Verify.MN давтан илгээлт (retry): 2xx буцааж дахин шинжлэхгүй!
             return JSONResponse({"ok": True, "duplicate": True, "requestId": req_id}, status_code=200)
 
-        _processed_request_ids[req_id] = True
-        while len(_processed_request_ids) > 500:
-            _processed_request_ids.popitem(last=False)
-
         global _sequence_counter, _latest_live_request_id
-        _sequence_counter += 1
         session, clean_body = _build_initial_session(
             request_id=req_id,
-            sequence_no=_sequence_counter,
+            sequence_no=_sequence_counter + 1,
             raw_text=raw_text,
             raw_sender=phone,
             received_at=receivedAt,
             mode="live",
             rule_id=ruleId,
         )
-        _inspections[req_id] = session
-        _latest_live_request_id = req_id
-        # 50-аас илүү хуучин дэлгэрэнгүй сессүүдийг цэвэрлэнэ
-        if len(_inspections) > 50:
-            oldest_key = next(iter(_inspections))
-            if oldest_key != _latest_live_request_id:
+        if not clean_body.strip():
+            return JSONResponse({"detail": "Bad Request: зурвасын үндсэн агуулга хоосон байна"}, status_code=400)
+
+        with _state_rlock:
+            if len(_processed_request_ids) >= MAX_REPLAY_ENTRIES:
+                oldest_rid = min(_processed_request_ids, key=_processed_request_ids.get)
+                _processed_request_ids.pop(oldest_rid, None)
+            _processed_request_ids[req_id] = now_epoch
+            _sequence_counter += 1
+            session["sequenceNo"] = _sequence_counter
+            _inspections[req_id] = session
+            _inspection_ts[req_id] = now_epoch
+            _latest_live_request_id = req_id
+            # 50-аас илүү хуучин дэлгэрэнгүй сессүүдийг цэвэрлэнэ
+            while len(_inspections) > 50:
+                oldest_key = next(iter(_inspections))
+                if oldest_key == _latest_live_request_id:
+                    break
                 _inspections.pop(oldest_key, None)
+                _inspection_ts.pop(oldest_key, None)
 
         await _broadcast_event("sms_received", session)
-        asyncio.create_task(
+        task = asyncio.create_task(
             _process_inspection_async(
                 request_id=req_id,
                 clean_body=clean_body,
@@ -909,7 +1216,10 @@ async def _handle_verify_callback(
                 simulate_error=sim_err,
             )
         )
+        _background_tasks.add(task)
+        task.add_done_callback(_background_tasks.discard)
 
+    logger.info("Verify callback accepted status=200 requestId=%s text_len=%d", req_id[:32], len(raw_text))
     return JSONResponse({"ok": True, "requestId": req_id, "received": True}, status_code=200)
 
 
@@ -938,11 +1248,14 @@ async def verify_callback_alias(
 
 
 @app.get("/api/inspections/{request_id}")
-def get_inspection(request_id: str) -> Dict[str, Any]:
-    item = _inspections.get(request_id)
-    if item is None:
-        raise HTTPException(status_code=404, detail="Inspection not found")
-    return copy.deepcopy(item)
+def get_inspection(request: Request, request_id: str) -> Dict[str, Any]:
+    _require_admin_or_loopback(request)
+    _prune_expired_memory()
+    with _state_rlock:
+        item = _inspections.get(request_id)
+        if item is None:
+            raise HTTPException(status_code=404, detail="Inspection not found")
+        return copy.deepcopy(item)
 
 
 @app.get("/api/samples")
@@ -956,7 +1269,8 @@ def get_samples() -> Dict[str, Any]:
 
 
 @app.post("/api/samples/custom/run")
-async def run_custom_sample(req: CustomSampleRequest) -> Dict[str, Any]:
+async def run_custom_sample(request: Request, req: CustomSampleRequest) -> Dict[str, Any]:
+    _enforce_rate_limit(request, "samples", "SAFESMS_RATE_LIMIT_SAMPLES_PER_MIN", 40)
     raw_text = req.text.strip()
     if not raw_text:
         raise HTTPException(status_code=400, detail="Зурвасын текст хоосон байж болохгүй")
@@ -969,17 +1283,20 @@ async def run_custom_sample(req: CustomSampleRequest) -> Dict[str, Any]:
         "raw_text": raw_text,
     }
     llm_ok, _ = is_live_llm_configured()
-    result = await asyncio.to_thread(_build_staged_snapshots_sync, custom_def, not llm_ok)
+    loop = asyncio.get_running_loop()
+    result = await loop.run_in_executor(_llm_executor, _build_staged_snapshots_sync, custom_def, not llm_ok)
     return result
 
 
 @app.post("/api/samples/{sample_id}/run")
-async def run_sample_trial(sample_id: str) -> Dict[str, Any]:
+async def run_sample_trial(request: Request, sample_id: str) -> Dict[str, Any]:
+    _enforce_rate_limit(request, "samples", "SAFESMS_RATE_LIMIT_SAMPLES_PER_MIN", 40)
     match = next((s for s in SAMPLE_CATALOG if s["id"] == sample_id), None)
     if match is None:
         raise HTTPException(status_code=404, detail="Sample not found")
     llm_ok, _ = is_live_llm_configured()
-    result = await asyncio.to_thread(_build_staged_snapshots_sync, match, not llm_ok)
+    loop = asyncio.get_running_loop()
+    result = await loop.run_in_executor(_llm_executor, _build_staged_snapshots_sync, match, not llm_ok)
     return result
 
 
@@ -989,16 +1306,28 @@ def get_presets() -> List[Dict[str, str]]:
 
 
 @app.post("/api/simulate-sms")
-def simulate_sms(req: SMSRequest) -> Dict[str, Any]:
+def simulate_sms(request: Request, req: SMSRequest) -> Dict[str, Any]:
+    _require_admin_or_loopback(request)
+    _enforce_rate_limit(request, "simulate", "SAFESMS_RATE_LIMIT_SAMPLES_PER_MIN", 40)
     pipe = _get_pipeline()
     resp = pipe.analyze(req.text, channel=req.channel, sender=req.sender)
+    redacted_preview = redact_sms_for_projector(req.text, ext=resp.entities)
+    masked_sender = mask_sender_for_projector(req.sender)
     data = resp.model_dump()
+    # HTTP хариуд түүхий PII задруулахгүйгээр масклаж буцаана
+    data["sender"] = masked_sender
+    data["entities"]["raw_text"] = redacted_preview
+    data["entities"]["normalized_text"] = redacted_preview
+    data["entities"]["ibans"] = []
+    data["entities"]["accounts"] = []
+    data["entities"]["phones"] = []
+    data["entities"]["otps"] = []
     pred_lbl = derive_predicted_label(resp)
     data["predicted_label"] = pred_lbl
     _record_log(
         req.channel,
-        mask_sender_for_projector(req.sender),
-        redact_sms_for_projector(req.text, ext=resp.entities),
+        masked_sender,
+        redacted_preview,
         pred_lbl,
         resp.registry.status,
         resp.ml.scam_score,
@@ -1015,13 +1344,16 @@ def get_benchmarks() -> Dict[str, Any]:
     bench_path = EVAL_DIR / "benchmark_results.json"
     audit_path = PROCESSED_DIR / "cleaning_audit.json"
     if not bench_path.exists():
-        raise HTTPException(status_code=404, detail="benchmark_results.json хараахан үүсээгүй байна.")
-    with open(bench_path, encoding="utf-8") as f:
-        bench = json.load(f)
-    cleaning_audit = {}
-    if audit_path.exists():
-        with open(audit_path, encoding="utf-8") as f:
-            cleaning_audit = json.load(f)
+        raise HTTPException(status_code=404, detail="Бенчмаркийн өгөгдөл олдсонгүй.")
+    try:
+        with open(bench_path, encoding="utf-8") as f:
+            bench = json.load(f)
+        cleaning_audit = {}
+        if audit_path.exists():
+            with open(audit_path, encoding="utf-8") as f:
+                cleaning_audit = json.load(f)
+    except (OSError, json.JSONDecodeError):
+        raise HTTPException(status_code=500, detail="Бенчмаркийн өгөгдөл уншихад алдаа гарлаа.")
     return {"benchmark": bench, "cleaning_audit": cleaning_audit}
 
 
@@ -1031,39 +1363,55 @@ def get_watchlist() -> List[Dict[str, Any]]:
 
 
 @app.post("/api/watchlist")
-def add_watchlist_org(req: WatchlistCreateRequest) -> Dict[str, Any]:
+def add_watchlist_org(request: Request, req: WatchlistCreateRequest) -> Dict[str, Any]:
+    _require_admin_write(request)
+    _enforce_rate_limit(request, "watchlist", "SAFESMS_RATE_LIMIT_WATCHLIST_PER_MIN", 30)
     clean_ibans = [ib.replace(" ", "").replace("-", "").upper() for ib in req.ibans if ib.strip()]
     for ib in clean_ibans:
         if not check_iban_mod97(ib):
             raise HTTPException(
                 status_code=400,
-                detail=f"IBAN '{ib}' нь ISO 7064 MOD-97-10 шалгалтад тэнцсэнгүй (20 тэмдэгт MN+18 орон байх ёстой).",
+                detail="Оруулсан IBAN нь ISO 7064 MOD-97-10 шалгалтад тэнцсэнгүй (20 тэмдэгт MN+18 орон байх ёстой).",
             )
+    clean_domains = [d.strip().lower().removeprefix("www.") for d in req.official_domains if d.strip()]
+    for dom in clean_domains:
+        if not is_valid_official_domain(dom):
+            raise HTTPException(status_code=400, detail=f"Албан домэйн '{dom}' буруу форматтай (FQDN байх ёстой).")
+    clean_accounts = [a.strip() for a in req.accounts if a.strip()]
+    for acc in clean_accounts:
+        if not re.fullmatch(r"\d{9,12}", acc):
+            raise HTTPException(status_code=400, detail="Дотоод дансны дугаар 9–12 оронтой зөвхөн тоо байх ёстой.")
+
     entry = {
         "id": req.id.strip().upper(),
         "name": req.name.strip(),
-        "category": req.category.strip(),
+        "category": req.category.strip() or "Бусад",
         "aliases": [a.strip().lower() for a in (req.aliases or [req.name.strip().lower()]) if a.strip()],
         "ibans": clean_ibans,
-        "accounts": [a.strip() for a in req.accounts if a.strip()],
-        "official_domains": [d.strip().lower() for d in req.official_domains if d.strip()],
+        "accounts": clean_accounts,
+        "official_domains": clean_domains,
         "official_senders": [req.id.strip().upper()],
         "allows_direct_account_sms": req.allows_direct_account_sms,
         "note": req.note.strip() or "Шинээр бүртгэгдсэн байгууллага",
     }
+    allow_overwrite = request.headers.get("x-allow-overwrite") == "1"
     pipe = _get_pipeline()
-    ok, msg = pipe.registry.add_org(entry)
+    ok, msg = pipe.registry.add_org(entry, allow_overwrite=allow_overwrite)
     if not ok:
         raise HTTPException(status_code=400, detail=msg)
     return {"ok": True, "message": msg, "watchlist": pipe.registry.list_orgs()}
 
 
 @app.post("/api/watchlist/check")
-def check_watchlist_text(req: WatchlistCheckRequest) -> Dict[str, Any]:
+def check_watchlist_text(request: Request, req: WatchlistCheckRequest) -> Dict[str, Any]:
+    _enforce_rate_limit(request, "watchlist", "SAFESMS_RATE_LIMIT_WATCHLIST_PER_MIN", 30)
     verdict = _get_pipeline().registry.check(req.text)
     return verdict.model_dump()
 
 
 @app.get("/api/logs")
-def get_logs() -> List[Dict[str, Any]]:
-    return _soc_logs
+def get_logs(request: Request) -> List[Dict[str, Any]]:
+    _require_admin_if_configured(request)
+    _prune_expired_memory()
+    with _state_rlock:
+        return [{k: v for k, v in item.items() if not k.startswith("_")} for item in _soc_logs]

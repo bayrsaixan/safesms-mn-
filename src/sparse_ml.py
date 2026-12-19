@@ -140,7 +140,7 @@ class SparseTfidfVectorizer:
             if fid is None:
                 continue
             raw_tf = base_tf * cw if term.startswith("c:") else base_tf
-            tf_val = (1.0 + log(raw_tf)) if (sublinear and raw_tf > 0.0) else raw_tf
+            tf_val = max(0.0, 1.0 + log(raw_tf)) if (sublinear and raw_tf > 0.0) else raw_tf
             w = tf_val * idf[fid]
             vec[fid] = w
             norm_sq += w * w

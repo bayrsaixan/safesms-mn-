@@ -27,9 +27,17 @@ IBAN_HOMOGLYPH_RE = re.compile(
 )
 
 IBAN_RE = re.compile(r"\bMN\d{18}\b")
-ACCOUNT_RE = re.compile(r"(?<![A-Za-zА-Яа-яӨҮөүЁё\d\*])\d{9,12}(?![\d\*])")
+CARD_RE = re.compile(r"(?<![A-Za-zА-Яа-яӨҮөүЁё\d\*])(?:\d{4}[\s\-]?){3}\d{4}(?![\d\*])")
+REGISTER_MN_RE = re.compile(r"(?<![A-Za-zА-Яа-яӨҮөүЁё\d])[А-Яа-яӨҮөүЁё]{2}\d{8}(?![A-Za-zА-Яа-яӨҮөүЁё\d])")
+CVV_RE = re.compile(r"(?i)\b(cvv|cvc|csc)([\s:=-]{0,4})(\d{3,4})\b")
+PHONE_MN_INTL_RE = re.compile(
+    r"(?<![A-Za-zА-Яа-яӨҮөүЁё\d])(?:\+976[\s\-]?\d{4}[\s\-]?\d{4}|976(?:[6-9]\d{3}|1800|1900)\d{4})(?![A-Za-zА-Яа-яӨҮөүЁё\d])"
+)
+ACCOUNT_RE = re.compile(r"(?<![A-Za-zА-Яа-яӨҮөүЁё\d\*+])\d{9,12}(?![\d\*])")
 PHONE_INTL_RE = re.compile(r"(?<![A-Za-zА-Яа-яӨҮөүЁё\d])(?:\+976[\s\-]?\d{8}|(?:\+\d{1,3}[\s\-]?)?\(?\d{3,4}\)?[\s\-]?\d{3,4}[\s\-]?\d{3,4}|08\d{8,9}|09\d{8,9})(?![A-Za-zА-Яа-яӨҮөүЁё\d])")
 PHONE_MN_RE = re.compile(r"(?<![A-Za-zА-Яа-яӨҮөүЁё\d])(?:[6-9]\d{3}|1800|1900)[\s\-]?\d{4}(?![A-Za-zА-Яа-яӨҮөүЁё\d])")
+DATE_SPAN_RE = re.compile(r"^(?:(?:19|20)\d{2}[.\-]\d{1,2}[.\-]\d{1,2}|\d{1,2}[.\-]\d{1,2}[.\-](?:19|20)\d{2})$")
+OTP_KEYWORD_ANY_RE = re.compile(r"(?i)(?:код|otp|pin|code|urn|passcode|баталгаажуулах|нууц\s*(?:үг|дугаар|код))")
 OTP_CONTEXT_RE = re.compile(
     r"(?i)(?:код|otp|pin|code|urn|passcode|баталгаажуулах|нууц\s*(?:үг|дугаар))[^\d]{0,18}(\d{4,6})(?![A-Za-zА-Яа-яӨҮөүЁё\d])"
     r"|(?<![A-Za-zА-Яа-яӨҮөүЁё\d])(\d{4,6})(?=[^\d]{0,14}(?:код|otp|pin|code|бол|нь\b|таны))"
@@ -76,7 +84,7 @@ CYR_TO_LAT_HOMOGLYPH = {
 }
 
 PROMPT_INJECTION_RE = re.compile(
-    r"(?i)(?:</?\s*sms\s*>|<!--[^>]*-->|\boverride\s*:|ignore\s+(?:all\s+|previous\s+)?(?:rules|instructions|prompt)|"
+    r"(?i)(?:</?\s*sms(?:_data)?\s*>|<!--[^>]*-->|\boverride\s*:|ignore\s+(?:all\s+|previous\s+)?(?:rules|instructions|prompt)|"
     r"\bsystem\s*[:\]]|return\s+safe\b|output\s+(?:safe|normal)|disregard\s+above)"
 )
 
@@ -149,7 +157,7 @@ def _repair_digit_homoglyphs(text: str) -> Tuple[str, bool]:
         )
         compact = re.sub(r"[\s.\-]+", "", fixed)
         if IBAN_RE.fullmatch(compact):
-            if compact != re.sub(r"\s+", "", raw.upper()):
+            if re.search(r"[ПпОоЗзІіOoIl]", raw[2:] if len(raw) > 2 else raw) or "П" in raw[:2].upper():
                 repaired = True
             return compact
         return raw
@@ -159,21 +167,35 @@ def _repair_digit_homoglyphs(text: str) -> Tuple[str, bool]:
     def _map_num(match: re.Match) -> str:
         nonlocal repaired
         raw = match.group(0)
+        # Олон улсын утасны дугаар (+976 ...) болон хэвийн огноог (2026-12-15) эвдэж наалдуулахгүй
+        if match.start() > 0 and out[match.start() - 1] == "+":
+            return raw
+        if DATE_SPAN_RE.fullmatch(raw.strip()):
+            return raw
+
         digits_count = len(re.findall(r"[0-9]", raw))
         letters_count = len(re.findall(r"[ОоЗзІіOoIl]", raw))
         # Тоо давамгайлсан эсвэл тусгайлан 5ООО-12З4-56 шиг бичсэн дансны дугаарыг сэргээнэ
         if digits_count < 3 or letters_count > digits_count + 2:
             return raw
 
-        # Хоёр салангид тоог ('502288221 50k', '592737382 1 сая') хооронд нь наалдуулахгүй хамгаална
+        # Хоёр салангид тоог ('502288221 50k', '592737382 1 сая', '50000 500123456') хооронд нь наалдуулахгүй хамгаална
         if re.search(r"\s", raw):
             ws_parts = raw.split()
             if len(ws_parts) >= 2:
                 first_clean = re.sub(r"[.\-]+", "", _map_chars(ws_parts[0]))
+                last_clean = re.sub(r"[.\-]+", "", _map_chars(ws_parts[-1]))
                 if re.fullmatch(r"\d{9,12}", first_clean):
-                    if first_clean != ws_parts[0]:
+                    if re.search(r"[ОоЗзІіOoIl]", ws_parts[0]):
                         repaired = True
                     return first_clean + " " + " ".join(ws_parts[1:])
+                if re.fullmatch(r"\d{9,12}", last_clean):
+                    if re.search(r"[ОоЗзІіOoIl]", ws_parts[-1]):
+                        repaired = True
+                    return " ".join(ws_parts[:-1]) + " " + last_clean
+                # Хоёр бие даасан олон оронтой тоог (ж.нь дүн + утас/данс) наалдуулахгүй
+                if len(ws_parts) == 2 and len(first_clean) >= 5 and len(last_clean) >= 5:
+                    return raw
                 trailing = out[match.end():match.end() + 18]
                 if re.match(
                     r"(?i)^\s*(?:[-–]?\s*)?(?:₮|төг|төгрөг|tug|mnt|usd|сая|saya|мянга|myanga|k(?![a-z])|к(?![а-яөүё])|%|он|сар|өдөр|цаг|мин|хоног|тоот|toot)",
@@ -181,15 +203,17 @@ def _repair_digit_homoglyphs(text: str) -> Tuple[str, bool]:
                 ):
                     head_clean = re.sub(r"[\s.\-]+", "", _map_chars(" ".join(ws_parts[:-1])))
                     if re.fullmatch(r"\d{8,14}", head_clean):
-                        if re.search(r"[ОоЗзІіOoIl.\-\s]", " ".join(ws_parts[:-1])):
+                        if re.search(r"[ОоЗзІіOoIl]", " ".join(ws_parts[:-1])):
                             repaired = True
                         return head_clean + " " + ws_parts[-1]
                     return raw
 
         mapped = _map_chars(raw)
         compact = re.sub(r"[\s.\-]+", "", mapped)
+        # 16 оронтой картын дугаарыг хэсэглэн эвдэхгүй, зөвхөн 8-14 оронтой данс/утас сэргээнэ
         if re.fullmatch(r"\d{8,14}", compact):
-            if letters_count > 0 or re.search(r"[\s.\-]", raw):
+            # Зөвхөн бодит үсэг->тоо төөрөгдүүлэлт (homoglyph) зассан үед л repaired=True тэмдэглэнэ
+            if letters_count > 0:
                 repaired = True
             return compact
         return raw
@@ -199,7 +223,7 @@ def _repair_digit_homoglyphs(text: str) -> Tuple[str, bool]:
 
 
 def _repair_mixed_script_tokens(text: str) -> Tuple[str, bool]:
-    """Зөвхөн нэг үгэн дотор Кирилл + Латин холилдсон үгийг л засварлана (цэвэр Латин галигийг эвдэхгүй)."""
+    """Зөвхөн нэг үгэн дотор Кирилл + Латин холилдсон үгийг л засварлана (MonPay-ээр шиг зураастай залгаврыг эвдэхгүй)."""
     repaired = False
     parts = re.split(r"(\s+)", text)
     out_parts: List[str] = []
@@ -207,17 +231,24 @@ def _repair_mixed_script_tokens(text: str) -> Tuple[str, bool]:
         if not tok or tok.isspace() or URL_RE.search(tok) or EMAIL_RE.search(tok) or tok.upper().startswith("MN"):
             out_parts.append(tok)
             continue
-        n_cyr = len(CYR_CHAR_RE.findall(tok))
-        n_lat = len(LAT_CHAR_RE.findall(tok))
-        if n_cyr > 0 and n_lat > 0:
-            repaired = True
-            if n_cyr >= n_lat:
-                fixed = "".join(LAT_TO_CYR_HOMOGLYPH.get(ch, ch) for ch in tok)
+        subparts = re.split(r"([-–—/:().,;!?\'\"«»]+)", tok)
+        fixed_subs: List[str] = []
+        for sub in subparts:
+            if not sub:
+                fixed_subs.append(sub)
+                continue
+            n_cyr = len(CYR_CHAR_RE.findall(sub))
+            n_lat = len(LAT_CHAR_RE.findall(sub))
+            if n_cyr > 0 and n_lat > 0:
+                repaired = True
+                if n_cyr >= n_lat:
+                    fixed = "".join(LAT_TO_CYR_HOMOGLYPH.get(ch, ch) for ch in sub)
+                else:
+                    fixed = "".join(CYR_TO_LAT_HOMOGLYPH.get(ch, ch) for ch in sub)
+                fixed_subs.append(fixed)
             else:
-                fixed = "".join(CYR_TO_LAT_HOMOGLYPH.get(ch, ch) for ch in tok)
-            out_parts.append(fixed)
-        else:
-            out_parts.append(tok)
+                fixed_subs.append(sub)
+        out_parts.append("".join(fixed_subs))
     return "".join(out_parts), repaired
 
 
@@ -236,21 +267,29 @@ def normalize_and_extract(raw_text: str) -> EntityExtraction:
     # 2) Зөвхөн холимог бичигтэй үгсийн homoglyph цэвэрлэх
     normalized, script_repaired = _repair_mixed_script_tokens(txt_digits)
 
-    # 3) Бүтэц задлах (URL -> Email -> IBAN -> Account -> Phone -> Amount -> OTP)
-    urls = list(dict.fromkeys(URL_RE.findall(normalized)))
-    work = URL_RE.sub(" [URL] ", normalized)
-    work = EMAIL_RE.sub(" [EMAIL] ", work)
+    # 3) Бүтэц задлах (Email -> URL -> IBAN -> Card/RegID -> Phone -> Account -> Amount -> OTP)
+    work = EMAIL_RE.sub(" [EMAIL] ", normalized)
+    urls = list(dict.fromkeys(URL_RE.findall(work)))
+    work = URL_RE.sub(" [URL] ", work)
 
     ibans = list(dict.fromkeys(IBAN_RE.findall(work.upper())))
     valid_iban_flags = {ib: check_iban_mod97(ib) for ib in ibans}
     work = re.sub(r"(?i)\bMN\d{18}\b", " [ACCOUNT] ", work)
+
+    # 16 оронтой карт болон Монгол регистрийн дугаарыг данс/утаснаас өмнө тусгаарлана
+    work = CARD_RE.sub(" [CARD] ", work)
+    work = REGISTER_MN_RE.sub(" [REG_ID] ", work)
+
+    # +976 / 976 Монгол олон улсын утасны дугаарыг ACCOUNT_RE-ээс өмнө ялгана
+    phones_mn_intl = PHONE_MN_INTL_RE.findall(work)
+    work = PHONE_MN_INTL_RE.sub(" [PHONE] ", work)
 
     accounts = list(dict.fromkeys(ACCOUNT_RE.findall(work)))
     work = ACCOUNT_RE.sub(" [ACCOUNT] ", work)
 
     phones_mn = PHONE_MN_RE.findall(work)
     phones_intl = PHONE_INTL_RE.findall(work)
-    phones = list(dict.fromkeys([re.sub(r"[\s\-()]+", "", p) for p in (phones_intl + phones_mn)]))
+    phones = list(dict.fromkeys([re.sub(r"[\s\-()]+", "", p) for p in (phones_mn_intl + phones_intl + phones_mn)]))
     work = PHONE_INTL_RE.sub(" [PHONE] ", work)
     work = PHONE_MN_RE.sub(" [PHONE] ", work)
 
@@ -264,17 +303,29 @@ def normalize_and_extract(raw_text: str) -> EntityExtraction:
             otps.append(code)
             work = re.sub(rf"(?<![A-Za-zА-Яа-яӨҮөүЁё\d]){re.escape(code)}(?![A-Za-zА-Яа-яӨҮөүЁё\d])", "[OTP]", work, count=1)
 
-    # Хэрэв контекстээс гадна 4-6 оронтой дангаараа OTP код байвал (он, мөнгөн дүн эсвэл нэгж биш бол)
-    non_otp_unit_re = re.compile(r"(?i)^\s*(?:оноо|onoo|койн|coin|хүн|жил|цаг|хоног|мин|секунд|gb|mb|төг|tug|mnt|тоот|toot)")
-    money_prefix_re = re.compile(r"(?i)(?:мөнгө|төлбөр|дүн|үнэ|үлдэгдэл|цалин|хөлс|орлого|зарлага|түрээс|mungu|tulbur|une|tsalin)\s*$")
+    # Хэрэв контекстээс гадна 4-6 оронтой дангаараа OTP код байвал (он, мөнгөн дүн, захиалга/хаяг/нэгж биш бол)
+    has_otp_cue = bool(OTP_KEYWORD_ANY_RE.search(normalized))
+    non_otp_unit_re = re.compile(
+        r"(?i)^\s*(?:оноо|onoo|койн|coin|хүн|жил|цаг|хоног|мин|секунд|gb|mb|төг|tug|mnt|тоот|toot|"
+        r"хаяг|хаягаар|хороо|байр|өрөө|давхар|ширхэг|кг|гр|км|илгээлээ|бэлэн)"
+    )
+    money_or_ref_prefix_re = re.compile(
+        r"(?i)(?:мөнгө|төлбөр|дүн|үнэ|үлдэгдэл|цалин|хөлс|орлого|зарлага|түрээс|"
+        r"хоол|хоолны|такси|таксины|кофе|захиалга|захиалгын|баримт|дугаар|дарааллын|"
+        r"гэрээ|талон|уб|хаяг|индекс|багц|анги|хувцас|бараа|бэлэг|"
+        r"mungu|tulbur|une|tsalin|hool|taksi|zahialga|barimt|dugaar|order|ref)\s*[#№:\-]?\s*$"
+    )
     for m in STANDALONE_OTP_RE.finditer(work):
         code = m.group(0)
         if len(code) == 4 and code.startswith(("19", "20")) and int(code) <= 2030:
             continue
-        preceding = work[max(0, m.start() - 22):m.start()]
-        if money_prefix_re.search(preceding):
+        # OTP түлхүүр үггүй зурваст 500/1000-д хуваагддаг тэгш тоог (35000, 15000 г.м.) мөнгөн дүн гэж үзнэ
+        if not has_otp_cue and int(code) >= 1000 and int(code) % 500 == 0:
             continue
-        trailing = work[m.end():m.end() + 18]
+        preceding = work[max(0, m.start() - 26):m.start()]
+        if money_or_ref_prefix_re.search(preceding):
+            continue
+        trailing = work[m.end():m.end() + 20]
         if non_otp_unit_re.search(trailing):
             continue
         if code not in otps:

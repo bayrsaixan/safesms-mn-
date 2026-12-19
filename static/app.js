@@ -16,6 +16,41 @@
     return safe.replace(/(••••(?:\s+\d{4})?)/g, '<span class="masked-token">$1</span>');
   }
 
+  function maskPreviewPii(text) {
+    // Серверээс бүрэн масклагдсан хариу иртэл дэлгэцэд түүхий PII гялбахаас хамгаална
+    let s = String(text || "");
+    s = s.replace(/\bMN\d{18}\b/gi, (m) => `•••• ${m.slice(-4)}`);
+    s = s.replace(/(?<!\d)(?:\d{4}[\s-]?){3}\d{4}(?!\d)/g, (m) => `•••• ${m.replace(/\D/g, "").slice(-4)}`);
+    s = s.replace(/\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b/gi, "••••@••••");
+    s = s.replace(/(?<![A-Za-zА-Яа-яӨҮөүЁё\d])[А-Яа-яӨҮөүЁё]{2}\d{8}(?!\d)/g, "•• ••••");
+    s = s.replace(/(?<!\d)(?:\+976[\s-]?)?(?:[6-9]\d{3})[\s-]?\d{4}(?!\d)/g, (m) => `•••• ${m.replace(/\D/g, "").slice(-4)}`);
+    s = s.replace(/(?<![\d*])\d{9,12}(?![\d*])/g, (m) => `•••• ${m.slice(-4)}`);
+    s = s.replace(/(\b(?:код|otp|pin|code|cvv|cvc)\b[^\d]{0,12})(\d{3,6})\b/gi, "$1••••");
+    return s;
+  }
+
+  const STAGE_RANK = {
+    sms_received: 0,
+    ml_done: 1,
+    registry_done: 2,
+    complete: 3,
+  };
+
+  function getStageRank(stage) {
+    return Object.prototype.hasOwnProperty.call(STAGE_RANK, stage) ? STAGE_RANK[stage] : -1;
+  }
+
+  function recordHistoryById(reqId, evt) {
+    if (!reqId) return;
+    state.historyById[reqId] = evt;
+    const keys = Object.keys(state.historyById);
+    if (keys.length > 20) {
+      for (let i = 0; i < keys.length - 20; i++) {
+        delete state.historyById[keys[i]];
+      }
+    }
+  }
+
   const BAR_COLORS = {
     SCAM_RISK: "var(--accent)",
     SAFE_NOTICE: "var(--safe)",
@@ -53,12 +88,14 @@
     llmProvider: "Тохируулаагүй",
     sseConnected: false,
     sseError: false,
+    serverBootId: null,
     liveSession: null,
     sampleSession: null,
     sampleBundles: {},
     sampleCatalog: {},
     selectedSampleId: null,
     sampleRunToken: 0,
+    sampleAbortController: null,
     historyById: {},
     lastRenderedSmsId: null,
     liveHistory: [],
@@ -384,7 +421,7 @@
 
       mlBody.innerHTML = `
         <div class="ml-top-row">
-          <span class="step-source-sub mono">${esc(ml.modelName || "Сургасан ML")} · ${ml.latencyMs} ms</span>
+          <span class="step-source-sub mono">${esc(ml.modelName || "Сургасан ML")} · ${esc(ml.latencyMs)} ms</span>
         </div>
         <div class="ml-bars-compact">${probsHtml}</div>
         ${rulesHtml}
@@ -485,7 +522,7 @@
           <div class="llm-expl-box">${esc(cleanExpl)}</div>
         </div>
         <div class="llm-meta-line">
-          <span>Эх үүсвэр: <strong>${esc(llm.sourceLabel || "-")}</strong> · ${latTxt}</span>
+          <span>Эх үүсвэр: <strong>${esc(llm.sourceLabel || "-")}</strong> · ${esc(latTxt)}</span>
           ${injNote}
         </div>
       `;
@@ -972,6 +1009,13 @@
     }
 
     const token = ++state.sampleRunToken;
+    if (state.sampleAbortController) {
+      state.sampleAbortController.abort();
+    }
+    const controller = new AbortController();
+    state.sampleAbortController = controller;
+    const prevSampleSession = state.sampleSession;
+
     const pendingStage0 = state.sampleBundles[sampleId] && state.sampleBundles[sampleId].stages && state.sampleBundles[sampleId].stages[0];
     state.sampleSession = pendingStage0
       ? Object.assign({}, pendingStage0, { sampleId })
@@ -981,7 +1025,7 @@
           stage: "sms_received",
           senderDisplay: (catItem && catItem.sender_display) || "+976 ••••",
           receivedAt: new Date().toISOString().slice(0, 19).replace("T", " "),
-          redactedText: (catItem && catItem.display_text) || (inputEl && inputEl.value) || "Шалгаж байна...",
+          redactedText: maskPreviewPii((catItem && catItem.display_text) || (inputEl && inputEl.value) || "Шалгаж байна..."),
           prefixStripped: "",
           isSampleResult: true,
           totalLatencyMs: 0,
@@ -996,16 +1040,27 @@
 
     let payload = null;
     try {
-      const res = await fetch(`/api/samples/${encodeURIComponent(sampleId)}/run`, { method: "POST" });
+      const res = await fetch(`/api/samples/${encodeURIComponent(sampleId)}/run`, {
+        method: "POST",
+        signal: controller.signal,
+      });
       if (res.ok) {
         payload = await res.json();
       }
-    } catch (_) {
+    } catch (err) {
+      if (err && err.name === "AbortError") return;
       payload = null;
     }
 
+    if (token !== state.sampleRunToken) return;
     if (!payload) {
       payload = state.sampleBundles[sampleId] || null;
+    }
+    if (!payload) {
+      state.sampleSession = prevSampleSession && prevSampleSession.stage === "complete" ? prevSampleSession : null;
+      renderAll();
+      showCustomSmsError("Жишээ сорилыг ачаалахад алдаа гарлаа. Дахин оролдоно уу.");
+      return;
     }
     if (inputEl && !inputEl.value && payload && payload.stages && payload.stages.length) {
       inputEl.value = payload.stages[0].redactedText || "";
@@ -1038,12 +1093,12 @@
     const selEl = document.getElementById("sample-select");
     if (selEl) selEl.value = "__custom__";
     const btn = document.getElementById("btn-run-custom-sms");
-    const origText = btn ? btn.textContent : "Шалгах";
     if (btn) {
       btn.disabled = true;
       btn.textContent = "Шалгаж байна...";
     }
 
+    const prevSampleSession = state.sampleSession;
     let archived = false;
     if (state.sampleSession && state.sampleSession.stage === "complete") {
       state.sampleHistory = pushToHistory(state.sampleHistory, state.sampleSession, false);
@@ -1051,13 +1106,19 @@
     }
 
     const token = ++state.sampleRunToken;
+    if (state.sampleAbortController) {
+      state.sampleAbortController.abort();
+    }
+    const controller = new AbortController();
+    state.sampleAbortController = controller;
+
     state.sampleSession = {
       requestId: `pending_custom_${token}`,
       sampleId: "custom",
       stage: "sms_received",
       senderDisplay: "+976 ••••",
       receivedAt: new Date().toISOString().slice(0, 19).replace("T", " "),
-      redactedText: text,
+      redactedText: maskPreviewPii(text),
       prefixStripped: "",
       isSampleResult: true,
       totalLatencyMs: 0,
@@ -1075,33 +1136,68 @@
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text }),
+        signal: controller.signal,
       });
+      if (token !== state.sampleRunToken) return;
       if (!res.ok) {
-        showCustomSmsError(`Шалгалтын сервер алдаа буцаалаа (HTTP ${res.status}). Дахин оролдоно уу.`);
+        state.sampleSession = prevSampleSession && prevSampleSession.stage === "complete" ? prevSampleSession : null;
+        renderAll();
+        showCustomSmsError(
+          res.status === 429
+            ? "Хэт олон хүсэлт илгээгдлээ. Түр хүлээгээд дахин оролдоно уу."
+            : `Шалгалтын сервер алдаа буцаалаа (HTTP ${res.status}). Дахин оролдоно уу.`
+        );
         return;
       }
       const payload = await res.json();
+      if (token !== state.sampleRunToken) return;
       await playSampleStages(payload, token, "custom", archived);
     } catch (err) {
+      if (err && err.name === "AbortError") return;
+      if (token !== state.sampleRunToken) return;
       console.error(err);
+      state.sampleSession = prevSampleSession && prevSampleSession.stage === "complete" ? prevSampleSession : null;
+      renderAll();
       showCustomSmsError("Сервертэй холбогдож чадсангүй. Сүлжээ болон серверийн төлөвийг шалгана уу.");
     } finally {
-      if (btn) {
+      if (btn && token === state.sampleRunToken) {
         btn.disabled = false;
-        btn.textContent = origText;
+        btn.textContent = "Шалгах";
       }
     }
   }
 
   // ===========================
-  // REAL-TIME SSE CLIENT (STRICT requestId BINDING)
+  // REAL-TIME SSE CLIENT (STRICT requestId BINDING + AUTO-RECOVERY)
   // ===========================
+  let activeEventSource = null;
+  let sseReconnectTimer = null;
+  let sseBackoffMs = 1500;
+
+  function scheduleSSEReconnect() {
+    if (sseReconnectTimer) return;
+    const waitMs = sseBackoffMs;
+    sseBackoffMs = Math.min(15000, Math.round(sseBackoffMs * 1.6));
+    sseReconnectTimer = setTimeout(() => {
+      sseReconnectTimer = null;
+      connectSSE();
+    }, waitMs);
+  }
+
   function connectSSE() {
+    if (activeEventSource) {
+      try {
+        activeEventSource.close();
+      } catch (_) {}
+      activeEventSource = null;
+    }
     const es = new EventSource("/api/events");
+    activeEventSource = es;
 
     es.onopen = () => {
       state.sseConnected = true;
       state.sseError = false;
+      sseBackoffMs = 1500;
       updateConnectionBadge();
     };
 
@@ -1109,6 +1205,13 @@
       state.sseConnected = false;
       state.sseError = true;
       updateConnectionBadge();
+      if (es.readyState === EventSource.CLOSED) {
+        try {
+          es.close();
+        } catch (_) {}
+        if (activeEventSource === es) activeEventSource = null;
+        scheduleSSEReconnect();
+      }
     };
 
     es.addEventListener("status", (e) => {
@@ -1121,14 +1224,32 @@
         state.llmProvider = d.llm_provider || "Тохируулаагүй";
         state.sseConnected = true;
         state.sseError = false;
+        sseBackoffMs = 1500;
 
-        if (d.latest_live && (!state.liveSession || d.latest_live.sequenceNo > state.liveSession.sequenceNo)) {
-          if (state.liveSession && state.liveSession.requestId !== d.latest_live.requestId) {
-            const prev = state.historyById[state.liveSession.requestId] || state.liveSession;
-            state.liveHistory = pushToHistory(state.liveHistory, prev, false);
+        // Сервер дахин ассан (boot_id өөрчлөгдсөн) бол sequenceNo-ийн хуучин хязгаарыг тэглэнэ
+        const serverRestarted = Boolean(d.boot_id && state.serverBootId && d.boot_id !== state.serverBootId);
+        if (d.boot_id) {
+          state.serverBootId = d.boot_id;
+        }
+        if (serverRestarted) {
+          state.liveSession = null;
+        }
+
+        if (d.latest_live) {
+          const cur = state.liveSession;
+          const sameReqProgressed =
+            cur &&
+            cur.requestId === d.latest_live.requestId &&
+            getStageRank(d.latest_live.stage) > getStageRank(cur.stage);
+          const isNewer = !cur || d.latest_live.sequenceNo > cur.sequenceNo;
+          if (isNewer || sameReqProgressed) {
+            if (cur && cur.requestId !== d.latest_live.requestId) {
+              const prev = state.historyById[cur.requestId] || cur;
+              state.liveHistory = pushToHistory(state.liveHistory, prev, false);
+            }
+            state.liveSession = d.latest_live;
+            recordHistoryById(d.latest_live.requestId, d.latest_live);
           }
-          state.liveSession = d.latest_live;
-          state.historyById[d.latest_live.requestId] = d.latest_live;
         }
         if (state.mode === "live") renderAll();
         else updateConnectionBadge();
@@ -1140,7 +1261,11 @@
     es.addEventListener("sms_received", (e) => {
       try {
         const evt = JSON.parse(e.data);
-        state.historyById[evt.requestId] = evt;
+        if (evt.bootId && state.serverBootId && evt.bootId !== state.serverBootId) {
+          state.serverBootId = evt.bootId;
+          state.liveSession = null;
+        }
+        recordHistoryById(evt.requestId, evt);
         if (!state.liveSession || evt.sequenceNo >= state.liveSession.sequenceNo) {
           if (state.liveSession && state.liveSession.requestId !== evt.requestId) {
             const prev = state.historyById[state.liveSession.requestId] || state.liveSession;
@@ -1157,7 +1282,7 @@
     function handleProgressEvent(e) {
       try {
         const evt = JSON.parse(e.data);
-        state.historyById[evt.requestId] = evt;
+        recordHistoryById(evt.requestId, evt);
         // Хатуу requestId холбоос: зөвхөн одоо харагдаж буй ижил requestId-тай зурвасыг шинэчилнэ!
         if (state.liveSession && state.liveSession.requestId === evt.requestId) {
           state.liveSession = evt;
@@ -1196,24 +1321,24 @@
 
       document.getElementById("kpi-grid").innerHTML = `
         <div class="kpi-card">
-          <div class="kpi-label">Шат 4 Macro-F1 (Түгжсэн тест n=${b.test_set_size})</div>
-          <div class="kpi-val">${(ov.macro_f1 * 100).toFixed(1)}%</div>
-          <div class="kpi-sub">Нарийвчлал ${(ov.accuracy * 100).toFixed(1)}% · Залилан F1 ${(ov.scam_f1 * 100).toFixed(1)}%</div>
+          <div class="kpi-label">Шат 4 Macro-F1 (Түгжсэн тест n=${esc(b.test_set_size)})</div>
+          <div class="kpi-val">${esc((ov.macro_f1 * 100).toFixed(1))}%</div>
+          <div class="kpi-sub">Нарийвчлал ${esc((ov.accuracy * 100).toFixed(1))}% · Залилан F1 ${esc((ov.scam_f1 * 100).toFixed(1))}%</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label">Албан санамжийн буруу дохио</div>
-          <div class="kpi-val" style="color:var(--safe);">${(ov.safe_notice_fpr * 100).toFixed(2)}%</div>
-          <div class="kpi-sub">Хуучин M0 дүрэм: ${(m0.overall.safe_notice_fpr * 100).toFixed(1)}% (${m0.overall.safe_notice_false_alarms}/${m0.overall.safe_notice_support})</div>
+          <div class="kpi-val" style="color:var(--safe);">${esc((ov.safe_notice_fpr * 100).toFixed(2))}%</div>
+          <div class="kpi-sub">Хуучин M0 дүрэм: ${esc((m0.overall.safe_notice_fpr * 100).toFixed(1))}% (${esc(m0.overall.safe_notice_false_alarms)}/${esc(m0.overall.safe_notice_support)})</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label">Red-Team Халдлагын Шалгалт</div>
-          <div class="kpi-val">${rt.passed} / ${rt.total}</div>
-          <div class="kpi-sub">Давсан: ${rt.pass_rate_pct}% (Prompt Injection + Homoglyph)</div>
+          <div class="kpi-val">${esc(rt.passed)} / ${esc(rt.total)}</div>
+          <div class="kpi-sub">Давсан: ${esc(rt.pass_rate_pct)}% (Prompt Injection + Homoglyph)</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label">Хурд &amp; Tier-2 Дуудалт</div>
-          <div class="kpi-val">${s4.latency_p50_ms} ms</div>
-          <div class="kpi-sub">P95: ${s4.latency_p95_ms} ms · Tier-2: ${s4.tier2_call_rate_pct}%</div>
+          <div class="kpi-val">${esc(s4.latency_p50_ms)} ms</div>
+          <div class="kpi-sub">P95: ${esc(s4.latency_p95_ms)} ms · Tier-2: ${esc(s4.tier2_call_rate_pct)}%</div>
         </div>
       `;
 
@@ -1236,10 +1361,10 @@
           return `
             <tr class="${hi}">
               <td>${esc(STAGE_NAMES_MN[k] || k)}</td>
-              <td>${(m.accuracy * 100).toFixed(1)}%</td>
-              <td>${(m.macro_f1 * 100).toFixed(1)}%</td>
-              <td>${(m.scam_f1 * 100).toFixed(1)}%</td>
-              <td>${(m.safe_notice_fpr * 100).toFixed(2)}% (${m.safe_notice_false_alarms}/${m.safe_notice_support})</td>
+              <td>${esc((m.accuracy * 100).toFixed(1))}%</td>
+              <td>${esc((m.macro_f1 * 100).toFixed(1))}%</td>
+              <td>${esc((m.scam_f1 * 100).toFixed(1))}%</td>
+              <td>${esc((m.safe_notice_fpr * 100).toFixed(2))}% (${esc(m.safe_notice_false_alarms)}/${esc(m.safe_notice_support)})</td>
             </tr>`;
         })
         .join("");
@@ -1253,7 +1378,7 @@
         labels.forEach((yp) => {
           const val = cm[yt][yp] || 0;
           const cls = yt === yp ? "cm-diag" : val > 0 ? "cm-err" : "cm-zero";
-          cmHtml += `<div class="cm-cell ${cls}">${val}</div>`;
+          cmHtml += `<div class="cm-cell ${cls}">${esc(val)}</div>`;
         });
       });
       cmHtml += `</div>`;
@@ -1276,11 +1401,11 @@
           </div>
           <div class="special-check-card">
             <div class="special-check-title">Бичгийн төрлөөр (Macro-F1)</div>
-            <div class="step-source-sub mono">Кирилл ${cyrF1} · Холимог ${mixF1} · Латин ${latF1}</div>
+            <div class="step-source-sub mono">Кирилл ${esc(cyrF1)} · Холимог ${esc(mixF1)} · Латин ${esc(latF1)}</div>
           </div>
           <div class="special-check-card">
             <div class="special-check-title">Халдлагын эсрэг сорил</div>
-            <div class="special-check-val">${rt.passed} / ${rt.total} (${rt.pass_rate_pct}%)</div>
+            <div class="special-check-val">${esc(rt.passed)} / ${esc(rt.total)} (${esc(rt.pass_rate_pct)}%)</div>
           </div>
         </div>
       `;
@@ -1314,7 +1439,12 @@
     }
   }
 
+  let logsLoading = false;
   async function loadLogs() {
+    if (logsLoading) return;
+    logsLoading = true;
+    const refreshBtn = document.getElementById("btn-refresh-logs");
+    if (refreshBtn) refreshBtn.disabled = true;
     const tbody = document.getElementById("soc-logs-tbody");
     try {
       const res = await fetch("/api/logs");
@@ -1331,7 +1461,7 @@
                 <td>${esc(SHORT_CLASS_LABEL[l.predicted_label] || l.predicted_label)}</td>
                 <td>${esc(l.registry_status)}</td>
                 <td>${l.tier2_called ? "Тийм" : "Үгүй"}</td>
-                <td class="mono num-col">${l.latency_ms} ms</td>
+                <td class="mono num-col">${esc(l.latency_ms)} ms</td>
               </tr>`
             )
             .join("")
@@ -1341,6 +1471,9 @@
       if (tbody) {
         tbody.innerHTML = `<tr><td colspan="7" style="color:var(--accent-text);text-align:center;">Шалгалтын лог ачаалахад алдаа гарлаа.</td></tr>`;
       }
+    } finally {
+      logsLoading = false;
+      if (refreshBtn) refreshBtn.disabled = false;
     }
   }
 
@@ -1431,6 +1564,17 @@
         }
         state.liveSession = target;
       } else {
+        // Ажиллаж буй жишээний 240ms шаталсан анимаци ба in-flight хүсэлтийг зогсооно
+        ++state.sampleRunToken;
+        if (state.sampleAbortController) {
+          state.sampleAbortController.abort();
+          state.sampleAbortController = null;
+        }
+        const runBtn = document.getElementById("btn-run-custom-sms");
+        if (runBtn) {
+          runBtn.disabled = false;
+          runBtn.textContent = "Шалгах";
+        }
         const cur = state.sampleSession;
         if (cur && cur.requestId !== target.requestId) {
           state.sampleHistory = pushToHistory(state.sampleHistory, cur, true);
@@ -1529,10 +1673,15 @@
 
   document.getElementById("btn-refresh-logs").addEventListener("click", loadLogs);
 
+  let wlCheckBusy = false;
   document.getElementById("btn-wl-test").addEventListener("click", async () => {
+    if (wlCheckBusy) return;
     const text = document.getElementById("wl-test-input").value.trim();
     const el = document.getElementById("wl-test-result");
+    const btn = document.getElementById("btn-wl-test");
     if (!text) return;
+    wlCheckBusy = true;
+    if (btn) btn.disabled = true;
     try {
       const res = await fetch("/api/watchlist/check", {
         method: "POST",
@@ -1547,11 +1696,16 @@
       console.error(err);
       el.style.display = "block";
       el.innerHTML = `<span style="color:var(--accent-text);">Тулгалт шалгахад сүлжээний алдаа гарлаа.</span>`;
+    } finally {
+      wlCheckBusy = false;
+      if (btn) btn.disabled = false;
     }
   });
 
+  let wlAddBusy = false;
   document.getElementById("wl-add-form").addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (wlAddBusy) return;
     const id = document.getElementById("wl-id").value.trim();
     const name = document.getElementById("wl-name").value.trim();
     const aliases = document.getElementById("wl-aliases").value.split(",").map((s) => s.trim()).filter(Boolean);
@@ -1559,7 +1713,10 @@
     const ib = document.getElementById("wl-iban").value.trim();
     const acc = document.getElementById("wl-acc").value.trim();
     const msgEl = document.getElementById("wl-add-msg");
+    const submitBtn = document.getElementById("btn-wl-add");
 
+    wlAddBusy = true;
+    if (submitBtn) submitBtn.disabled = true;
     try {
       const res = await fetch("/api/watchlist", {
         method: "POST",
@@ -1586,6 +1743,9 @@
       console.error(err);
       msgEl.style.color = "var(--accent-text)";
       msgEl.textContent = "Бүртгэх үед сервертэй холбогдож чадсангүй.";
+    } finally {
+      wlAddBusy = false;
+      if (submitBtn) submitBtn.disabled = false;
     }
   });
 

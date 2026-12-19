@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from typing import Any, Dict, List, Literal, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 LABELS: List[str] = ["NORMAL", "SAFE_NOTICE", "PROMO_SPAM", "SCAM_RISK"]
 
@@ -12,8 +12,15 @@ ActionType = Literal["SAFE", "SHADOW_LOG", "WARNING_SMS"]
 
 class SMSRequest(BaseModel):
     text: str = Field(..., min_length=1, max_length=2000, description="Шалгах SMS зурвасын эх текст")
-    channel: str = Field(default="SIM-box / Bulk", description="Дамжуулах суваг")
-    sender: str = Field(default="+976 8841-xxxx", description="Илгээгчийн дугаар эсвэл Sender ID")
+    channel: str = Field(default="SIM-box / Bulk", max_length=64, description="Дамжуулах суваг")
+    sender: str = Field(default="+976 8841-xxxx", max_length=64, description="Илгээгчийн дугаар эсвэл Sender ID")
+
+    @field_validator("text")
+    @classmethod
+    def text_not_blank(cls, v: str) -> str:
+        if not (v or "").strip():
+            raise ValueError("Зурвасын текст хоосон байж болохгүй")
+        return v
 
 
 class EntityExtraction(BaseModel):

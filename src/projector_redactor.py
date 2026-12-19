@@ -1,19 +1,28 @@
 from __future__ import annotations
 
+import html
 import re
+import unicodedata
 from typing import Any, Dict, List, Optional, Tuple
-from urllib.parse import urlparse
+from urllib.parse import urlsplit, urlunsplit
 
 from src.cross_lingual_bridge import NEGATED_CODE_ACTION_RE, OTP_DEMAND_RE, SUSPICIOUS_URL_RE
 from src.normalizer import (
     ACCOUNT_RE,
     AMOUNT_RE,
+    CARD_RE,
+    CVV_RE,
+    DATE_SPAN_RE,
+    EMAIL_RE,
     HOMOGLYPH_SPAN_RE,
     IBAN_HOMOGLYPH_RE,
     IBAN_RE,
     PHONE_INTL_RE,
+    PHONE_MN_INTL_RE,
     PHONE_MN_RE,
+    REGISTER_MN_RE,
     URL_RE,
+    ZERO_WIDTH_RE,
     check_iban_mod97,
     extract_domestic_from_mn_iban,
     normalize_and_extract,
@@ -59,19 +68,19 @@ def strip_service_prefix(raw_text: str, configured_prefix: str = "") -> Tuple[st
         m = re.match(rf"(?i)^\s*({re.escape(pref)})\s*:\s*", raw)
         if m:
             body = raw[m.end():].strip()
-            return f"{m.group(1).upper()}:", body or raw
+            return f"{m.group(1).upper()}:", body
         m2 = re.match(rf"(?i)^\s*({re.escape(pref)})(?:\s*-\s*|\s+)(?=\S)", raw)
         if m2:
             body = raw[m2.end():].strip()
-            return f"{m2.group(1).upper()}", body or raw
+            return f"{m2.group(1).upper()}", body
         return "", raw
 
-    m_std = re.match(r"^\s*([A-Za-z]{3})\s*:\s*(?=\S)", raw)
+    m_std = re.match(r"^\s*([A-Za-z]{3})\s*:\s*", raw)
     if m_std:
         tok = m_std.group(1).upper()
         if tok not in _NON_PREFIX_TOKENS:
             body = raw[m_std.end():].strip()
-            return f"{tok}:", body or raw
+            return f"{tok}:", body
     return "", raw
 
 
@@ -101,8 +110,28 @@ def mask_sender_for_projector(sender: str) -> str:
     return s
 
 
-def _mask_homoglyph_account_match(match: re.Match) -> str:
+def _sanitize_url_pii(raw_url: str, strict_llm: bool = False) -> str:
+    """URL-ийн домэйнийг хадгалж, query/fragment болон зам доторх урт тоон PII-г далдална."""
+    has_scheme = bool(re.match(r"(?i)^https?://", raw_url))
+    parse_in = raw_url if has_scheme else f"http://{raw_url}"
+    try:
+        sp = urlsplit(parse_in)
+    except ValueError:
+        return "[URL]" if strict_llm else "••••"
+
+    path = re.sub(r"\d{6,}", "[ID]" if strict_llm else "••••", sp.path or "")
+    query = "[REDACTED]" if sp.query else ""
+    fragment = ""
+    rebuilt = urlunsplit((sp.scheme if has_scheme else "", sp.netloc, path, query, fragment))
+    if not has_scheme and rebuilt.startswith("//"):
+        rebuilt = rebuilt[2:]
+    return rebuilt
+
+
+def _mask_homoglyph_account_match(match: re.Match, full_placeholder: Optional[str] = None) -> str:
     raw = match.group(0)
+    if DATE_SPAN_RE.fullmatch(raw.strip()):
+        return raw
     digits_count = len(re.findall(r"[0-9]", raw))
     letters_count = len(re.findall(r"[ОоЗзІіOoIl]", raw))
     if digits_count < 3 or letters_count > digits_count + 2:
@@ -117,70 +146,96 @@ def _mask_homoglyph_account_match(match: re.Match) -> str:
             .replace("I", "1").replace("l", "1")
         )
 
+    def _fmt(val: str) -> str:
+        return full_placeholder if full_placeholder is not None else mask_tail4(val)
+
     if re.search(r"\s", raw):
         ws_parts = raw.split()
         if len(ws_parts) >= 2:
             first_clean = re.sub(r"[.\-]+", "", _map_chars(ws_parts[0]))
+            last_clean = re.sub(r"[.\-]+", "", _map_chars(ws_parts[-1]))
             if re.fullmatch(r"\d{9,12}", first_clean):
-                return mask_tail4(first_clean) + " " + " ".join(ws_parts[1:])
+                return _fmt(first_clean) + " " + " ".join(ws_parts[1:])
+            if re.fullmatch(r"\d{9,12}", last_clean):
+                return " ".join(ws_parts[:-1]) + " " + _fmt(last_clean)
+            if len(ws_parts) == 2 and len(first_clean) >= 5 and len(last_clean) >= 5:
+                return raw
 
     compact = re.sub(r"[\s.\-]+", "", _map_chars(raw))
     if HOTLINE_RE.fullmatch(compact):
         return raw
     if re.fullmatch(r"\d{8,14}", compact):
-        return mask_tail4(compact)
+        return _fmt(compact)
     return raw
 
 
-def redact_sms_for_projector(clean_text: str, ext: Optional[EntityExtraction] = None) -> str:
-    """
-    Проектор дээр хувийн утасны дугаар, банкны данс/IBAN болон OTP кодыг далдалж,
-    шүүгчийн бичсэн бусад бүх үгийг (жишээ нь 'хөх дэвтэр', мөнгөн дүн, холбоос) хэвээр харуулна.
-    """
+def _redact_core(clean_text: str, ext: Optional[EntityExtraction], strict_llm: bool) -> str:
     text = clean_text or ""
     if not text:
         return ""
+    # Zero-width болон fullwidth тэмдэгтээр PII масклалт алгасах эрсдэлээс хамгаалж эхлээд NFKC цэвэрлэнэ
+    text = ZERO_WIDTH_RE.sub("", unicodedata.normalize("NFKC", html.unescape(text)))
     if ext is None:
         ext = normalize_and_extract(text)
 
     stashed: Dict[str, str] = {}
     counter = 0
 
-    def _stash(match: re.Match) -> str:
+    def _stash_literal(val: str) -> str:
         nonlocal counter
         key = f"\x00KEEP{counter}\x00"
         counter += 1
-        stashed[key] = match.group(0)
+        stashed[key] = val
         return key
 
-    # Холбоос болон мөнгөн дүнг (350,000₮ г.м.) эхлээд хамгаална
-    work = URL_RE.sub(_stash, text)
-    work = AMOUNT_RE.sub(_stash, work)
+    # 0) И-мэйлийг URL_RE-ээс өмнө масклана (жишээ нь user@example.mn-ийн домэйн URL гэж андуурагдахгүй)
+    work = EMAIL_RE.sub("[EMAIL]" if strict_llm else "••••@••••", text)
+
+    # Холбоос (query/тоон PII цэвэрлэсэн) болон мөнгөн дүнг (350,000₮ г.м.) хамгаална
+    work = URL_RE.sub(lambda m: _stash_literal(_sanitize_url_pii(m.group(0), strict_llm=strict_llm)), work)
+    work = AMOUNT_RE.sub(lambda m: _stash_literal(m.group(0)), work)
+
+    # 1) 16 оронтой карт (PAN), Монгол регистрийн дугаар, CVV
+    work = CARD_RE.sub(
+        (lambda _m: "[CARD]") if strict_llm else (lambda m: f"•••• •••• •••• {re.sub(r'[^0-9]', '', m.group(0))[-4:]}"),
+        work,
+    )
+    work = REGISTER_MN_RE.sub("[REG_ID]" if strict_llm else "•• ••••", work)
+    work = CVV_RE.sub(lambda m: f"{m.group(1)}{m.group(2)}{'[CVV]' if strict_llm else '•••'}", work)
 
     # 1) IBAN болон homoglyph IBAN
-    work = IBAN_RE.sub(lambda m: mask_tail4(m.group(0)), work)
-    work = IBAN_HOMOGLYPH_RE.sub(lambda m: mask_tail4(m.group(0)), work)
+    work = IBAN_RE.sub((lambda _m: "[IBAN]") if strict_llm else (lambda m: mask_tail4(m.group(0))), work)
+    work = IBAN_HOMOGLYPH_RE.sub((lambda _m: "[IBAN]") if strict_llm else (lambda m: mask_tail4(m.group(0))), work)
 
-    # 2) Дотоод дансны дугаар (9-12 орон) ба homoglyph данс
-    work = ACCOUNT_RE.sub(lambda m: mask_tail4(m.group(0)), work)
-    work = HOMOGLYPH_SPAN_RE.sub(_mask_homoglyph_account_match, work)
-
-    # 3) Утасны дугаар (1800/1900 албан лавлах дугаараас бусдыг далдална)
+    # 2) +976 / 976 олон улсын Монгол дугаар (ACCOUNT_RE-ээс өмнө)
     def _mask_phone(match: re.Match) -> str:
         raw = match.group(0)
         digits = re.sub(r"\D", "", raw)
         if HOTLINE_RE.fullmatch(digits):
             return raw
-        return mask_tail4(raw)
+        if len(digits) == 11 and digits.startswith("976") and HOTLINE_RE.fullmatch(digits[3:]):
+            return raw
+        return "[PHONE]" if strict_llm else mask_tail4(raw)
 
+    work = PHONE_MN_INTL_RE.sub(_mask_phone, work)
+
+    # 3) Дотоод дансны дугаар (9-12 орон) ба homoglyph данс
+    work = ACCOUNT_RE.sub((lambda _m: "[ACCOUNT]") if strict_llm else (lambda m: mask_tail4(m.group(0))), work)
+    work = HOMOGLYPH_SPAN_RE.sub(
+        lambda m: _mask_homoglyph_account_match(m, full_placeholder="[ACCOUNT]" if strict_llm else None),
+        work,
+    )
+
+    # 4) Бусад утасны дугаар (1800/1900 албан лавлах дугаараас бусдыг далдална)
     work = PHONE_INTL_RE.sub(_mask_phone, work)
     work = PHONE_MN_RE.sub(_mask_phone, work)
 
-    # 4) Нэг удаагийн нууц код (OTP) далдална
+    # 5) Нэг удаагийн нууц код (OTP) далдална
+    otp_rep = "[OTP]" if strict_llm else "••••"
     for code in ext.otps:
         work = re.sub(
             rf"(?<![A-Za-zА-Яа-яӨҮөүЁё\d]){re.escape(code)}(?![A-Za-zА-Яа-яӨҮөүЁё\d])",
-            "••••",
+            otp_rep,
             work,
         )
 
@@ -188,6 +243,22 @@ def redact_sms_for_projector(clean_text: str, ext: Optional[EntityExtraction] = 
         work = work.replace(key, orig)
 
     return re.sub(r"\s{2,}", " ", work).strip()
+
+
+def redact_sms_for_projector(clean_text: str, ext: Optional[EntityExtraction] = None) -> str:
+    """
+    Проектор дээр хувийн утасны дугаар, банкны данс/IBAN, карт, и-мэйл, регистр, CVV болон OTP кодыг далдалж,
+    шүүгчийн бичсэн бусад бүх үгийг (жишээ нь 'хөх дэвтэр', мөнгөн дүн, домэйн) хэвээр харуулна.
+    """
+    return _redact_core(clean_text, ext=ext, strict_llm=False)
+
+
+def redact_sms_for_llm(clean_text: str, ext: Optional[EntityExtraction] = None) -> str:
+    """
+    Гадаад Tier-2 LLM рүү илгээхээс өмнө сүүлийн 4 орон ч үлдээлгүй бүх PII-г
+    ([IBAN], [CARD], [ACCOUNT], [PHONE], [OTP], [EMAIL], [REG_ID], [CVV]) бүрэн далдална.
+    """
+    return _redact_core(clean_text, ext=ext, strict_llm=True)
 
 
 def extract_rule_signals(clean_text: str, ext: EntityExtraction) -> List[Dict[str, str]]:
@@ -246,8 +317,9 @@ def build_registry_display(
     4 төлөв ('Таарсан', 'Зөрсөн', 'Баталгаажуулах бүртгэл олдсонгүй', 'Тулгах зүйлгүй')
     болон далдлагдсан харьцуулалтын хос болгон хувиргана.
     """
-    org_map = {str(o.get("id")): o for o in checker.orgs}
+    org_map = {str(o.get("id")): o for o in checker.list_orgs()}
     matched_org = org_map.get(verdict.matched_org_id or "")
+    safe_reason = redact_sms_for_projector(verdict.reason_mn or "")
 
     # 1. ЗӨРСӨН
     if verdict.status == "MISMATCH_ALERT":
@@ -304,7 +376,7 @@ def build_registry_display(
             "sms_side_value": sms_val,
             "reg_side_label": reg_label,
             "reg_side_value": reg_val,
-            "reason_mn": verdict.reason_mn,
+            "reason_mn": safe_reason,
             "policy_note_mn": policy_note,
             "family_intermediary": is_family,
         }
@@ -332,7 +404,7 @@ def build_registry_display(
             "sms_side_value": sms_val,
             "reg_side_label": reg_label,
             "reg_side_value": reg_val,
-            "reason_mn": verdict.reason_mn,
+            "reason_mn": safe_reason,
             "policy_note_mn": policy_note,
         }
 
@@ -356,7 +428,7 @@ def build_registry_display(
             "sms_side_value": sms_val,
             "reg_side_label": "Туршилтын бүртгэлд",
             "reg_side_value": "Бүртгэл олдсонгүй",
-            "reason_mn": verdict.reason_mn,
+            "reason_mn": safe_reason,
             "policy_note_mn": "Бүртгэлгүй байгууллага эсвэл холбоос гэдгээр нь шууд залилан гэж дүгнэхгүй — агуулгаар нь шалгана.",
         }
 

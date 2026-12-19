@@ -14,7 +14,7 @@ SafeSMS-MN нь иргэдээс **нэмэлт апп татах, вэб нээ
 2. **Шат 2 — Live Gemini Шинжээч (~2–5% бодит урсгал, `gemini-3.5-flash-lite`):**
    - **Огт дуудахгүй (Алгасна · `0 ms`, `0₮`):** Илт энгийн яриа, жинхэнэ банкны OTP хамгаалах санамж (`NOTHING_TO_COMPARE`), мөн **бүртгэлээр баталгаажсан (`MATCHED`) аюулгүй албан зурвас** дээр Gemini дуудагдахгүй.
    - **Ажиллах үе:**
-     - *(a) ML эргэлзсэн саарал бүс (`28% ≤ P(SCAM) < 62%` эсвэл OTP холимог контекст `≥ 14%`):* Хувь хүний энгийн гүйлгээ (`normal_p2p`) vs бүртгэлгүй байгууллагын дүр эсгэсэн залилан (`scam_coercion`)-г утгаар нь ялгана.
+     - *(a) ML эргэлзсэн саарал бүс (`24% ≤ P(SCAM) < 56%` эсвэл OTP холимог контекст `≥ 14%`):* Хувь хүний энгийн гүйлгээ (`normal_p2p`) vs бүртгэлгүй байгууллагын дүр эсгэсэн залилан (`scam_coercion`)-г утгаар нь ялгана.
      - *(b) Залилан / Данс зөрсөн (`MISMATCH`) / Сэжигтэй линк / Prompt Injection:* Иргэнд ойлгомжтой 2–3 монгол өгүүлбэр + Nokia дэлгэцэнд багтах товч сэрэмжлүүлэг (`≤95` тэмдэгт) үүсгэнэ.
    - **Аюулгүй байдал ба Хурд:** Зөвхөн операторын сервер дээр ажиллана; нууцалсан текстийг `<sms_data>...</sms_data>` дотор илгээнэ, өгөгдлийн санд хадгалахгүй; API түр саатах үед локал баримтат нөөц тайлбараар тасралтгүй ажиллана.
 3. **Silent Pass UX (Иргэний утсыг залхаахгүй):**
@@ -43,16 +43,16 @@ safesms-mn/
 ├── data/
 │   ├── raw_mongguard/            # Эх MongGuard дата (Dataset_5971.csv, SMSSpamCollection, corpus_mn.csv)
 │   ├── processed/                # Цэвэрлэсэн, leakage-гүй split-үүд (foreign_clean, mongguard_mn_clean, mn_train/val/test_locked, redteam, cleaning_audit.json)
-│   └── watchlist_registry.json   # Баталгаажсан 10 байгууллага + MOD-97 IBAN, домэйн, дотоод дансны бүртгэл
+│   └── watchlist_registry.json   # Баталгаажсан 12 байгууллага + MOD-97 IBAN, домэйн, дотоод дансны бүртгэл
 ├── src/
 │   ├── schema.py                 # Pydantic өгөгдлийн гэрээ (NORMAL, SAFE_NOTICE, PROMO_SPAM, SCAM_RISK)
 │   ├── normalizer.py             # NFKC + Homoglyph засвар (5ООО->5000, MU1S), MOD-97 IBAN, [ACCOUNT]/[PHONE]/[URL]/[OTP] масклалт
 │   ├── cross_lingual_bridge.py   # EN↔MN PMI концепц гүүр + Латин→Кирилл дуудлагын stem бууруулга + бүтцийн дохио
 │   ├── sparse_ml.py              # Pure Python SparseTfidfVectorizer + Cost-Sensitive L2 Multinomial LogReg
-│   ├── ml_classifier.py          # 3-шаттай сургалт + 5-Fold GroupKFold + OOF хос босго (τ_low=0.28 / τ_high=0.62) калибраци
-│   ├── registry_checker.py       # Байгууллага-данс-домэйн тулгагч (хос контекст болон хувийн данс ялгалт)
-│   ├── llm_inspector.py          # Tier-2 Live Gemini + XML <sms_data> хамгаалалт + Guardrail + Deterministic Fallback
-│   ├── verify_protocol.py        # Verify.MN HMAC-SHA256 гарын үсэг, timestamp цонх ба PII нууцлал
+│   ├── ml_classifier.py          # 3-шаттай сургалт + 5-Fold GroupKFold + OOF хос босго (τ_low=0.24 / τ_high=0.56) калибраци
+│   ├── registry_checker.py       # Байгууллага-данс-домэйн тулгагч (хос контекст, atomic бичилт ба PII масклалт)
+│   ├── llm_inspector.py          # Tier-2 Live Gemini + XML <sms_data> + PII redaction + Circuit Breaker + Guardrail
+│   ├── projector_redactor.py     # Проектор ба LLM-д зориулсан PII масклалт, угтвар салгалт ба тулгалтын дүрслэл
 │   └── pipeline.py               # Нэгдсэн 2-шатны операторын шүүлтүүр
 ├── scripts/
 │   ├── build_clean_datasets.py   # MongGuard цэвэрлэгээ, сэргээлт ба StratifiedGroupSplit үүсгэгч

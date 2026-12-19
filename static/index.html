@@ -6,20 +6,7 @@
   <title>SafeSMS-MN · Үүрэн холбооны операторт санал болгох туршилт</title>
   <meta name="description" content="Монгол хэлтэй SMS-д залилангийн шинж илрүүлж, баримтад үндэслэн иргэнд анхааруулах SafeSMS-MN бодит цагийн систем." />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230d9488'/%3E%3Cpath d='M16 6l8 3.5v6.5c0 4.8-3.3 8.8-8 10-4.7-1.2-8-5.2-8-10V9.5L16 6z' fill='none' stroke='white' stroke-width='2.2' stroke-linejoin='round'/%3E%3C/svg%3E" />
-  <script>
-    (function () {
-      try {
-        var t = localStorage.getItem("safesms_theme");
-        if (t === "dark" || t === "light") {
-          document.documentElement.setAttribute("data-theme", t);
-        } else {
-          document.documentElement.setAttribute("data-theme", "dark");
-        }
-      } catch (_) {
-        document.documentElement.setAttribute("data-theme", "dark");
-      }
-    })();
-  </script>
+  <script src="/static/theme-init.js?v=1"></script>
   <link rel="stylesheet" href="/static/styles.css?v=16" />
 </head>
 <body>
@@ -471,24 +458,24 @@
           <div class="modal-box">
             <h3 class="step-name" style="margin-bottom:8px;">Тулгалтын гар шалгалт &amp; Шинэ бүртгэл</h3>
             <div style="display:flex; gap:8px; margin-bottom:10px;">
-              <input id="wl-test-input" class="input" type="text" aria-label="Тулгалт шалгах SMS текст" value="СЭЗИС: 250,000₮-ийг MN740005005011223344 биш 5011998877 дансанд шилжүүл!" />
+              <input id="wl-test-input" class="input" type="text" maxlength="1000" aria-label="Тулгалт шалгах SMS текст" value="СЭЗИС: 250,000₮-ийг MN740005005011223344 биш 5011998877 дансанд шилжүүл!" />
               <button id="btn-wl-test" class="btn-outline" type="button">Тулгах</button>
             </div>
             <div id="wl-test-result" class="step-body" aria-live="polite" style="display:none; margin-bottom:12px;"></div>
             <form id="wl-add-form" class="wl-form">
               <div class="row-2">
-                <input id="wl-id" class="input" required aria-label="Байгууллагын ID" placeholder="ID (ж. KHAS_UNI)" />
-                <input id="wl-name" class="input" required aria-label="Байгууллагын нэр" placeholder="Байгууллагын нэр" />
+                <input id="wl-id" class="input" required maxlength="32" aria-label="Байгууллагын ID" placeholder="ID (ж. KHAS_UNI)" />
+                <input id="wl-name" class="input" required maxlength="120" aria-label="Байгууллагын нэр" placeholder="Байгууллагын нэр" />
               </div>
               <div class="row-2">
-                <input id="wl-aliases" class="input" aria-label="Түлхүүр нэрс" placeholder="Түлхүүр нэрс (таслалаар)" />
-                <input id="wl-domain" class="input" aria-label="Албан домэйн" placeholder="Албан домэйн (example.mn)" />
+                <input id="wl-aliases" class="input" maxlength="240" aria-label="Түлхүүр нэрс" placeholder="Түлхүүр нэрс (таслалаар)" />
+                <input id="wl-domain" class="input" maxlength="120" aria-label="Албан домэйн" placeholder="Албан домэйн (example.mn)" />
               </div>
               <div class="row-2">
-                <input id="wl-iban" class="input" aria-label="20 оронтой IBAN" placeholder="20 оронтой IBAN (MOD-97)" />
-                <input id="wl-acc" class="input" aria-label="Дотоод данс" placeholder="Дотоод данс" />
+                <input id="wl-iban" class="input" maxlength="32" aria-label="20 оронтой IBAN" placeholder="20 оронтой IBAN (MOD-97)" />
+                <input id="wl-acc" class="input" maxlength="20" aria-label="Дотоод данс" placeholder="Дотоод данс" />
               </div>
-              <button type="submit" class="btn-red">MOD-97 шалгаж бүртгэх</button>
+              <button id="btn-wl-add" type="submit" class="btn-red">MOD-97 шалгаж бүртгэх</button>
               <div id="wl-add-msg" class="step-source-sub" aria-live="polite" style="margin-top:6px;"></div>
             </form>
           </div>
@@ -514,6 +501,6 @@
     </div>
   </div>
 
-  <script src="/static/app.js?v=16"></script>
+  <script src="/static/app.js?v=17"></script>
 </body>
 </html>

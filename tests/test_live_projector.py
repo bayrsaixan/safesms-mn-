@@ -144,6 +144,7 @@ def run_all_tests() -> None:
     env_unconf = dict(os.environ)
     env_unconf.pop("VERIFY_CALLBACK_SECRET", None)
     env_unconf.pop("VERIFY_CALLBACK_SECRET_PREV", None)
+    env_unconf["SAFESMS_IGNORE_DOTENV_VERIFY_SECRETS"] = "1"
     p1 = subprocess.Popen(
         [sys.executable, "-m", "uvicorn", "app:app", "--host", "127.0.0.1", "--port", "18081"],
         cwd=str(PROJECT_ROOT),

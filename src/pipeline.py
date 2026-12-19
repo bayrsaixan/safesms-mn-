@@ -7,6 +7,7 @@ from typing import Dict, Optional
 from src.llm_inspector import Tier2LLMInspector
 from src.ml_classifier import MODELS_DIR, SafeSMSClassifier
 from src.normalizer import escape_xml_for_llm, normalize_and_extract
+from src.projector_redactor import redact_sms_for_llm
 from src.registry_checker import RegistryChecker
 from src.schema import PipelineResponse, Tier2Analysis
 
@@ -61,7 +62,7 @@ class SafeSMSPipeline:
 
         ext = normalize_and_extract(raw_text)
         ml_pred = self.ml.predict_one(raw_text, ext=ext)
-        reg_verdict = self.registry.check(raw_text, ext=ext)
+        reg_verdict = self.registry.check(raw_text, ext=ext, sender=sender)
 
         # Tier-2 LLM зөвхөн тодорхойгүй бүс, Watchlist зөрүү/бүртгэлгүй байгууллага,
         # Prompt Injection эсвэл OTP кодын контекстийн эргэлзээ үед л ажиллана
@@ -89,7 +90,7 @@ class SafeSMSPipeline:
                 is_protective_warning=(ml_pred.predicted_label == "SAFE_NOTICE"),
                 prompt_injection_detected=ext.has_prompt_injection_pattern,
                 reason_mn="Шат 1 (ML + Бүртгэл) өндөр итгэлтэй тул Tier-2 LLM дуудалгүй алгаслаа (<3ms).",
-                xml_escaped_preview=f"<sms>{escape_xml_for_llm(raw_text or '')}</sms>",
+                xml_escaped_preview=f"<sms_data>{escape_xml_for_llm(redact_sms_for_llm(raw_text or '', ext=ext))}</sms_data>",
                 latency_ms=0.0,
             )
 
