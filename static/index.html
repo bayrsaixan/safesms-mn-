@@ -8,7 +8,6 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230d9488'/%3E%3Cpath d='M16 6l8 3.5v6.5c0 4.8-3.3 8.8-8 10-4.7-1.2-8-5.2-8-10V9.5L16 6z' fill='none' stroke='white' stroke-width='2.2' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <script src="/static/theme-init.js?v=1"></script>
   <link rel="stylesheet" href="/static/styles.css?v=16" />
-  <link rel="stylesheet" href="/static/chat.css?v=1" />
 </head>
 <body>
   <!-- TOP HEADER BAR -->
@@ -503,23 +502,5 @@
   </div>
 
   <script src="/static/app.js?v=17"></script>
-  <aside id="gem-chat" hidden aria-label="Gemini AI">
-    <button id="gem-open" type="button" aria-expanded="false" aria-controls="gem-panel">
-      <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 0Q13 11 24 12Q13 13 12 24Q11 13 0 12Q11 11 12 0"/></svg>Gemini AI
-    </button>
-    <section id="gem-panel" hidden aria-label="Gemini AI чат">
-      <header><strong>✦ &nbsp; Gemini AI</strong>
-        <button type="button" id="gem-reset">Шинэ чат</button>
-        <button type="button" id="gem-close" aria-label="Чат хаах">×</button>
-      </header>
-      <div id="gem-log" role="log" aria-live="polite"></div>
-      <form id="gem-form">
-        <textarea id="gem-input" rows="2" maxlength="1800" placeholder="Асуултаа бичээрэй…" aria-label="Асуулт"></textarea>
-        <button type="submit" aria-label="Илгээх" disabled>↑</button>
-      </form>
-      <small>Чат Gemini рүү илгээгдэнэ. Хувийн мэдээлэл бүү оруулаарай.</small>
-    </section>
-  </aside>
-  <script src="/static/chat.js?v=1"></script>
 </body>
 </html>

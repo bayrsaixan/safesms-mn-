@@ -221,16 +221,10 @@ def _normalize_llm_intent(raw_val: object) -> Optional[str]:
     return _INTENT_ALIAS_MAP.get(key)
 
 
-def _inspection_gemini_key() -> str:
-    if os.getenv("SAFESMS_GEMINI_CHAT_ONLY") == "1":
-        return ""
-    return (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
-
-
 def is_live_llm_configured() -> Tuple[bool, str]:
     """Гадаад LLM API түлхүүр эсвэл дотоод Ollama серверийн тохиргоо байгаа эсэхийг шалгана."""
     _sync_dotenv()
-    gem_key = _inspection_gemini_key()
+    gem_key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
     if gem_key:
         model = os.environ.get("SAFESMS_GEMINI_MODEL", "gemini-3.5-flash-lite")
         return True, f"Gemini ({model})"
@@ -341,7 +335,7 @@ class Tier2LLMInspector:
                 logger.warning("Tier-2 OpenAI-compat call failed type=%s", type(e).__name__)
                 return None
 
-        gem_key = _inspection_gemini_key()
+        gem_key = (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or "").strip()
         if gem_key:
             model = (os.environ.get("SAFESMS_GEMINI_MODEL", "gemini-3.5-flash-lite") or "gemini-3.5-flash-lite").strip()
             if not _SAFE_GEMINI_MODEL_RE.fullmatch(model):
