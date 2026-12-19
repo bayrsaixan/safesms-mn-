@@ -1,0 +1,33 @@
+#gem-chat {
+  position:fixed; z-index:50; right:max(16px,env(safe-area-inset-right));
+  bottom:max(16px,env(safe-area-inset-bottom)); color:var(--ink);
+  font:14px/1.5 system-ui,sans-serif; text-align:left;
+}
+#gem-chat [hidden], #gem-chat[hidden] {display:none}
+#gem-chat button {font:inherit;font-weight:600;cursor:pointer;border:0;background:transparent;color:inherit}
+#gem-chat :focus-visible {outline:2px solid var(--teal-bright);outline-offset:2px}
+#gem-chat #gem-open, #gem-chat button[type=submit] {
+  background:linear-gradient(125deg,#06756c,#155e75);color:white;
+  display:flex;align-items:center;justify-content:center;border-radius:26px;
+}
+#gem-chat #gem-open {padding:12px 18px;gap:8px;box-shadow:0 5px 20px #062c3440}
+#gem-chat #gem-open[hidden] {display:none}
+#gem-panel {
+  display:flex; flex-direction:column; width:min(380px,calc(100vw - 32px));
+  height:min(525px,calc(100dvh - 40px)); background:var(--card-strong);
+  border:1px solid var(--border-strong);border-radius:20px;box-shadow:0 12px 46px #00141940;overflow:hidden;
+}
+#gem-panel header {display:flex;align-items:center;gap:12px;padding:12px 15px;border-bottom:1px solid var(--border)}
+#gem-panel strong {margin-right:auto;color:var(--teal);font-size:16px}
+#gem-panel #gem-reset {color:var(--ink-soft);font-size:12px}
+#gem-panel #gem-close {font-size:24px;line-height:32px;width:32px}
+#gem-log {flex:1;min-height:0;overflow:auto;padding:14px;overscroll-behavior:contain}
+#gem-log p {width:fit-content;max-width:94%;white-space:pre-wrap;overflow-wrap:anywhere;
+  padding:10px 13px;border-radius:15px 15px 15px 4px;background:var(--card-soft);margin:0 0 12px;color:var(--ink)}
+#gem-log .mine {margin-left:auto;background:#0f766e;color:white;border-radius:15px 15px 4px 15px}
+#gem-log .notice {color:var(--ink-soft);background:transparent;font-size:13px}
+#gem-form {display:flex;gap:8px;align-items:center;border:1px solid var(--border-strong);border-radius:15px;padding:9px;margin:0 12px}
+#gem-form textarea {flex:1;min-width:0;color:var(--ink);background:transparent;border:0;resize:none;font:16px/1.4 system-ui,sans-serif;padding:3px}
+#gem-form button[type=submit] {font-size:22px;width:40px;height:40px}
+#gem-form button:disabled {opacity:.4;cursor:default}
+#gem-panel small {padding:8px 16px 13px;font-size:11px;color:var(--ink-soft)}

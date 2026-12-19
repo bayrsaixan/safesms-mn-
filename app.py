@@ -28,6 +28,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from src.llm_inspector import is_live_llm_configured
+from src.gemini_chat import ChatRequest, chat_enabled, generate_reply
 from src.normalizer import check_iban_mod97, escape_xml_for_llm, normalize_and_extract
 from src.pipeline import SafeSMSPipeline, derive_predicted_label
 from src.projector_redactor import (
@@ -454,6 +455,19 @@ def _enforce_rate_limit(request: Request, bucket: str, env_key: str, default_lim
         limit = default_limit
     if not _rate_limiter.allow(bucket, _client_ip(request), limit):
         raise HTTPException(status_code=429, detail="Хүсэлтийн хязгаар хэтэрлээ. Түр хүлээгээд дахин оролдоно уу.")
+
+
+@app.get("/api/chat/status")
+def chat_status():
+    return {"enabled": chat_enabled()}
+
+
+@app.post("/api/chat")
+def chat(request: Request, body: ChatRequest):
+    _enforce_rate_limit(request, "chat", "SAFESMS_CHAT_PER_MIN", 8)
+    if not _rate_limiter.allow("chat_total", "all", 30):
+        raise HTTPException(429, "Түр хүлээгээд дахин асуугаарай.")
+    return JSONResponse({"reply": generate_reply(body)}, headers={"Cache-Control": "no-store"})
 
 
 def _get_session_ttl_s() -> float:
